@@ -1,0 +1,380 @@
+:root {
+  --sidebar-width: 260px;
+  --sidebar-width-collapsed: 57px;
+  --header-height: 58px;
+
+  /* Exact Cloudflare Kumo Light Theme Tokens */
+  --kumo-canvas: #ffffff;
+  --kumo-base: #ffffff;
+  --kumo-elevated: #f5f5f5;
+  --kumo-recessed: #f3f3f3;
+  --kumo-tint: #f5f5f5;
+  --kumo-illustration-bg: #fdfdfc;
+
+  --kumo-line: #e5e5e5;
+  --kumo-hairline: #efefef;
+
+  --kumo-default: #171717;
+  --kumo-strong: #0a0a0a;
+  --kumo-subtle: #737373;
+
+  --kumo-orange: #ff5e1f;
+  --kumo-orange-accent: #fd6a2b;
+  --kumo-blue: #4e6dfd;
+  --kumo-focus: #4e6dfd;
+  --kumo-focus-ring: rgba(78, 109, 253, 0.24);
+  --kumo-focus-ring-0: rgba(78, 109, 253, 0);
+
+  --font-sans: 'Inter', 'Noto Sans KR', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+
+  /* 테마별로 바뀌는 보조 색상 */
+  --kumo-placeholder: #a3a3a3;
+  --kumo-badge-border: #d4d4d4;
+  --kumo-kbd-bg: #fafafa;
+  --kumo-kbd-border: #e5e5e5;
+  --kumo-kbd-text: #525252;
+  --step-empty: #e5e5e5;
+  --toast-bg: #171717;
+  --toast-text: #ffffff;
+  --toast-border: transparent;
+  --shimmer-base: #666666;
+  --shimmer-peak: #d4d4dc;
+
+  /* 포인트 색상 (공통 대표 블루 #4e6dfd / 레드) */
+  --accent-blue: #4e6dfd;
+  --accent-blue-hover: #3b5bf7;
+  --accent-blue-border: #4e6dfd;
+  --accent-blue-text: #ffffff;
+  --accent-blue-glow: rgba(78, 109, 253, 0.55);
+  --accent-blue-glow-0: rgba(78, 109, 253, 0);
+  --accent-blue-tint: rgba(78, 109, 253, 0.12);
+  --accent-red: #ea4335;
+  --accent-red-tint: rgba(234, 67, 53, 0.08);
+
+  /* 보고서 심각도 & Kumo 시맨틱 컬러 (Light) */
+  --kumo-layer-outer: #f7f7f7;
+  --kumo-matrix-group-bg: #fafafa;
+  --kumo-check-green: #16a34a;
+  --kumo-info-bg: rgba(78, 109, 253, 0.07);
+  --kumo-info-border: rgba(78, 109, 253, 0.18);
+  --kumo-info-title: #2f4ee0;
+  --kumo-info-text: #4559a6;
+  --kumo-link: #3b5bf7;
+
+  --sev-critical: #b92b24;
+  --sev-critical-dot: #d93f38;
+  --sev-critical-bg: rgba(217, 63, 56, 0.11);
+  --sev-critical-border: rgba(217, 63, 56, 0.25);
+
+  --sev-high: #b8760b;
+  --sev-high-dot: #e39d24;
+  --sev-high-bg: rgba(227, 157, 36, 0.13);
+  --sev-high-border: rgba(227, 157, 36, 0.26);
+
+  --sev-medium: #1e6fd9;
+  --sev-medium-dot: #3b8ef3;
+  --sev-medium-bg: rgba(59, 142, 243, 0.12);
+  --sev-medium-border: rgba(59, 142, 243, 0.25);
+
+  --sev-low: #188a53;
+  --sev-low-dot: #26b26f;
+  --sev-low-bg: rgba(38, 178, 111, 0.12);
+  --sev-low-border: rgba(38, 178, 111, 0.25);
+
+  --sev-unknown: #5c6470;
+  --sev-unknown-dot: #8c95a3;
+  --sev-unknown-bg: rgba(140, 149, 163, 0.15);
+  --sev-unknown-border: rgba(140, 149, 163, 0.28);
+
+  --sev-safe: #188a53;
+  --sev-safe-dot: #26b26f;
+  --sev-safe-bg: rgba(38, 178, 111, 0.11);
+  --sev-safe-border: rgba(38, 178, 111, 0.24);
+
+  /* 스캐너 벤 다이어그램 컬러 (Light - 선명한 테두리 + 은은한 반투명 내부) */
+  --tool-osv: #3b8ef3;
+  --tool-grype: #7c5ce6;
+  --tool-trivy: #14a89a;
+  --venn-o: #3b8ef3;
+  --venn-g: #7c5ce6;
+  --venn-t: #14a89a;
+  --venn-og: #5c70ee;
+  --venn-ot: #2699c8;
+  --venn-gt: #488bc4;
+  --venn-ogt: #4e6dfd;
+  --venn-op-1: 0.11;
+  --venn-op-2: 0.19;
+  --venn-op-3: 0.27;
+  --venn-op-1-hover: 0.22;
+  --venn-op-2-hover: 0.32;
+  --venn-op-3-hover: 0.4;
+  --venn-op-1-active: 0.26;
+  --venn-op-2-active: 0.36;
+  --venn-op-3-active: 0.44;
+
+  /* IDE 신택스 하이라이팅 (Light - GitHub Light 톤) */
+  --hl-kw: #cf222e;
+  --hl-str: #0a3069;
+  --hl-num: #0550ae;
+  --hl-fn: #8250df;
+  --hl-type: #953800;
+  --hl-prop: #0550ae;
+  --hl-tag: #116329;
+  --hl-cmt: #6e7781;
+  --hl-meta: #8250df;
+  --hl-var: #953800;
+  --hl-punct: #6e7781;
+  --hl-add: #116329;
+  --hl-add-bg: rgba(46, 160, 67, 0.12);
+  --hl-del: #82071e;
+  --hl-del-bg: rgba(248, 81, 73, 0.12);
+
+  color-scheme: light;
+}
+
+/* =========================================================
+   Dark Theme (html[data-theme="dark"])
+   ========================================================= */
+:root[data-theme='dark'] {
+  --kumo-canvas: #0f0f0f;
+  --kumo-base: #171717;
+  --kumo-elevated: #141414;
+  --kumo-recessed: #262626;
+  --kumo-tint: #222222;
+  --kumo-illustration-bg: #1c1c1c;
+
+  --kumo-line: #2e2e2e;
+  --kumo-hairline: #262626;
+
+  --kumo-default: #ededed;
+  --kumo-strong: #fafafa;
+  --kumo-subtle: #a1a1a1;
+
+  --kumo-blue: #4e6dfd;
+  --kumo-focus: #4e6dfd;
+  --kumo-focus-ring: rgba(78, 109, 253, 0.32);
+  --kumo-focus-ring-0: rgba(78, 109, 253, 0);
+
+  --kumo-placeholder: #6b6b6b;
+  --kumo-badge-border: #3a3a3a;
+  --kumo-kbd-bg: #1f1f1f;
+  --kumo-kbd-border: #333333;
+  --kumo-kbd-text: #a1a1a1;
+  --step-empty: #2e2e2e;
+  --toast-bg: #262626;
+  --toast-text: #ededed;
+  --toast-border: #3a3a3a;
+  --shimmer-base: #8f8f8f;
+  --shimmer-peak: #fafafa;
+
+  /* 포인트 색상 (공통 대표 블루 #4e6dfd / 레드) */
+  --accent-blue: #4e6dfd;
+  --accent-blue-hover: #607cfe;
+  --accent-blue-border: #4e6dfd;
+  --accent-blue-text: #ffffff;
+  --accent-blue-glow: rgba(78, 109, 253, 0.55);
+  --accent-blue-glow-0: rgba(78, 109, 253, 0);
+  --accent-blue-tint: rgba(78, 109, 253, 0.16);
+  --accent-red: #ee675c;
+  --accent-red-tint: rgba(238, 103, 92, 0.14);
+
+  /* 보고서 심각도 & Kumo 시맨틱 컬러 (Dark) */
+  --kumo-layer-outer: #141414;
+  --kumo-matrix-group-bg: #121212;
+  --kumo-check-green: #4ade80;
+  --kumo-info-bg: rgba(78, 109, 253, 0.13);
+  --kumo-info-border: rgba(78, 109, 253, 0.25);
+  --kumo-info-title: #8fa6ff;
+  --kumo-info-text: #a5b4fc;
+  --kumo-link: #7c98ff;
+
+  --sev-critical: #f47067;
+  --sev-critical-dot: #e5534b;
+  --sev-critical-bg: rgba(229, 83, 75, 0.16);
+  --sev-critical-border: rgba(229, 83, 75, 0.32);
+
+  --sev-high: #f6c96c;
+  --sev-high-dot: #f2b646;
+  --sev-high-bg: rgba(242, 182, 70, 0.16);
+  --sev-high-border: rgba(242, 182, 70, 0.3);
+
+  --sev-medium: #7cbcff;
+  --sev-medium-dot: #59a9ff;
+  --sev-medium-bg: rgba(89, 169, 255, 0.16);
+  --sev-medium-border: rgba(89, 169, 255, 0.3);
+
+  --sev-low: #6ce0a6;
+  --sev-low-dot: #3fd28b;
+  --sev-low-bg: rgba(63, 210, 139, 0.15);
+  --sev-low-border: rgba(63, 210, 139, 0.28);
+
+  --sev-unknown: #a1a8b3;
+  --sev-unknown-dot: #7e8691;
+  --sev-unknown-bg: rgba(126, 134, 145, 0.18);
+  --sev-unknown-border: rgba(126, 134, 145, 0.3);
+
+  --sev-safe: #6ce0a6;
+  --sev-safe-dot: #3fd28b;
+  --sev-safe-bg: rgba(63, 210, 139, 0.14);
+  --sev-safe-border: rgba(63, 210, 139, 0.28);
+
+  /* 스캐너 벤 다이어그램 컬러 (Dark - 선명한 테두리 + 은은한 반투명 내부) */
+  --tool-osv: #59a9ff;
+  --tool-grype: #a78bfa;
+  --tool-trivy: #2dd4bf;
+  --venn-o: #59a9ff;
+  --venn-g: #a78bfa;
+  --venn-t: #2dd4bf;
+  --venn-og: #8494fb;
+  --venn-ot: #41c2df;
+  --venn-gt: #6ac4c6;
+  --venn-ogt: #6e9bff;
+  --venn-op-1: 0.13;
+  --venn-op-2: 0.22;
+  --venn-op-3: 0.3;
+  --venn-op-1-hover: 0.25;
+  --venn-op-2-hover: 0.35;
+  --venn-op-3-hover: 0.44;
+  --venn-op-1-active: 0.3;
+  --venn-op-2-active: 0.4;
+  --venn-op-3-active: 0.48;
+
+  /* IDE 신택스 하이라이팅 (Dark - GitHub Dark 톤) */
+  --hl-kw: #ff7b72;
+  --hl-str: #a5d6ff;
+  --hl-num: #79c0ff;
+  --hl-fn: #d2a8ff;
+  --hl-type: #ffa657;
+  --hl-prop: #79c0ff;
+  --hl-tag: #7ee787;
+  --hl-cmt: #7d8590;
+  --hl-meta: #d2a8ff;
+  --hl-var: #ffa657;
+  --hl-punct: #8b949e;
+  --hl-add: #7ee787;
+  --hl-add-bg: rgba(46, 160, 67, 0.16);
+  --hl-del: #ffa198;
+  --hl-del-bg: rgba(248, 81, 73, 0.16);
+
+  color-scheme: dark;
+}
+
+/* 초기 로드 및 View Transition 스냅샷 캡처 순간에는 개별 요소 transition 비활성화 */
+:root.theme-switching *,
+:root.theme-switching *::before,
+:root.theme-switching *::after {
+  transition: none !important;
+}
+
+/* View Transitions API: GPU 프레임 동기화 크로스페이드 (배경·테두리·SVG 어긋남/튐 완전 제거) */
+:root.theme-vt-active .cf-theme-icon-wrap {
+  view-transition-name: theme-toggle-icon;
+}
+
+::view-transition {
+  pointer-events: none;
+}
+
+::view-transition-old(root) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+
+::view-transition-new(root) {
+  animation: cfThemeCrossFade 0.36s cubic-bezier(0.22, 1, 0.36, 1) both;
+  mix-blend-mode: normal;
+}
+
+::view-transition-group(theme-toggle-icon) {
+  animation-duration: 0.36s;
+  animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+::view-transition-old(theme-toggle-icon) {
+  animation: cfThemeIconOut 0.36s cubic-bezier(0.22, 1, 0.36, 1) both;
+  mix-blend-mode: normal;
+}
+
+::view-transition-new(theme-toggle-icon) {
+  animation: cfThemeIconIn 0.36s cubic-bezier(0.22, 1, 0.36, 1) both;
+  mix-blend-mode: normal;
+}
+
+@keyframes cfThemeCrossFade {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes cfThemeIconOut {
+  from {
+    opacity: 1;
+    transform: rotate(0deg) scale(1);
+  }
+  to {
+    opacity: 0;
+    transform: rotate(90deg) scale(0.55);
+  }
+}
+
+@keyframes cfThemeIconIn {
+  from {
+    opacity: 0;
+    transform: rotate(-90deg) scale(0.55);
+  }
+  to {
+    opacity: 1;
+    transform: rotate(0deg) scale(1);
+  }
+}
+
+/* View Transitions 미지원 브라우저용 폴백 (4면 테두리 롱핸드 명시) */
+:root.theme-transitioning,
+:root.theme-transitioning *:not(.cf-theme-icon-sun):not(.cf-theme-icon-moon),
+:root.theme-transitioning *::before,
+:root.theme-transitioning *::after {
+  transition:
+    background-color 0.36s cubic-bezier(0.22, 1, 0.36, 1),
+    color 0.36s cubic-bezier(0.22, 1, 0.36, 1),
+    border-top-color 0.36s cubic-bezier(0.22, 1, 0.36, 1),
+    border-right-color 0.36s cubic-bezier(0.22, 1, 0.36, 1),
+    border-bottom-color 0.36s cubic-bezier(0.22, 1, 0.36, 1),
+    border-left-color 0.36s cubic-bezier(0.22, 1, 0.36, 1),
+    outline-color 0.36s cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 0.36s cubic-bezier(0.22, 1, 0.36, 1),
+    fill 0.36s cubic-bezier(0.22, 1, 0.36, 1),
+    stroke 0.36s cubic-bezier(0.22, 1, 0.36, 1) !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-old(root),
+  ::view-transition-new(root),
+  ::view-transition-old(theme-toggle-icon),
+  ::view-transition-new(theme-toggle-icon) {
+    animation: none !important;
+  }
+  :root.theme-transitioning,
+  :root.theme-transitioning *,
+  :root.theme-transitioning *::before,
+  :root.theme-transitioning *::after {
+    transition: none !important;
+  }
+}
+
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+html,
+body {
+  min-height: 100vh;
+  background-color: var(--kumo-canvas);
+  color: var(--kumo-default);
+  font-family: var(--font-sans);
+  font-size: 14px;
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+}
+

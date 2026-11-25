@@ -1,0 +1,1816 @@
+/* =========================================================
+   7. Report Detail View (Unified with AutoSCA Panel & Drawer)
+   ========================================================= */
+.cf-report-path {
+  gap: 8px;
+  min-width: 0;
+}
+
+.cf-report-path-root {
+  border: none;
+  background: transparent;
+  padding: 0;
+  margin: 0;
+  font-family: inherit;
+  line-height: 24px;
+  color: var(--kumo-subtle);
+  cursor: pointer;
+  transition: color 0.15s;
+}
+
+.cf-report-path-root:hover {
+  color: var(--kumo-default);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.cf-report-path-sep {
+  display: inline-flex;
+  align-items: center;
+  color: var(--kumo-placeholder);
+  flex-shrink: 0;
+}
+
+.cf-report-path .cf-repo-avatar {
+  width: 22px;
+  height: 22px;
+  border-radius: 5px;
+}
+
+.cf-report-title-link {
+  text-decoration: none;
+  color: var(--kumo-default);
+}
+
+.cf-report-title-link:hover {
+  color: var(--accent-blue);
+  text-decoration: underline;
+}
+
+.cf-report-header-actions {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: -4px 0;
+  flex-shrink: 0;
+}
+
+.cf-report-header-actions .cf-kumo-btn-icon {
+  width: 28px;
+  height: 28px;
+  border-radius: 6px;
+}
+
+.cf-skel-header-btn {
+  width: 28px;
+  height: 28px;
+  border-radius: 6px;
+}
+
+.cf-report-header-time {
+  flex-shrink: 0;
+  font-size: 12px;
+  line-height: 24px;
+  color: var(--kumo-subtle);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+/* Report Body inside Panel (Header, Summary Charts & Toolbar pinned; ONLY Vulnerability List scrolls) */
+.cf-report-scroll {
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  padding-top: 8px;
+}
+
+.cf-report-list {
+  flex: 1;
+  min-height: 0;
+  overflow-x: hidden;
+  overflow-y: auto;
+  gap: 0;
+}
+
+.cf-report-list.is-table-mode {
+  border: 1px solid var(--kumo-line);
+  border-radius: 10px;
+  background-color: var(--kumo-base);
+}
+
+.cf-report-list.is-loading {
+  overflow: hidden !important;
+}
+
+/* Unboxed 3-Column Summary (Donut + Legend | Venn + Legend | Vertical Bar + Legend) */
+.cf-report-summary {
+  flex-shrink: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1.16fr) minmax(0, 1.24fr) minmax(190px, 0.8fr);
+  gap: 0;
+  padding-bottom: 16px;
+  border-bottom: 1px solid var(--kumo-hairline);
+}
+
+.cf-report-summary.is-two-col {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+}
+
+.cf-report-summary[hidden] {
+  display: none;
+}
+
+/* 1:1 Matched Report Chart Skeletons */
+.cf-skel-count {
+  width: 24px;
+  height: 12px;
+  border-radius: 4px;
+}
+
+.cf-skel-svg-ring {
+  stroke: var(--kumo-recessed);
+  animation: cfSkelPulse 1.3s ease-in-out infinite;
+}
+
+.cf-skel-venn-circle {
+  fill: var(--kumo-recessed);
+  fill-opacity: 0.45;
+  stroke: var(--kumo-line);
+  stroke-width: 1.8;
+  animation: cfSkelPulse 1.3s ease-in-out infinite;
+}
+
+.cf-skel-lang-seg {
+  width: 100%;
+  flex: 1;
+  border-radius: 6px;
+}
+
+@keyframes cfSkelPulse {
+  0%,
+  100% {
+    opacity: 0.55;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+
+/* Report Loaded Smooth Reveal (Static titles & table headers stay rock-steady; only data glides in) */
+@keyframes cfReportDataFade {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes cfReportChartReveal {
+  from {
+    opacity: 0;
+    transform: scale(0.95);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes cfReportCountReveal {
+  from {
+    opacity: 0;
+    filter: blur(2px);
+  }
+  to {
+    opacity: 1;
+    filter: blur(0);
+  }
+}
+
+.cf-report-summary.is-revealing .cf-rpt-donut-svg,
+.cf-report-summary.is-revealing .cf-rpt-venn-svg {
+  animation: cfReportChartReveal 0.38s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.cf-report-summary.is-revealing .cf-rpt-venn-svg {
+  animation-delay: 40ms;
+}
+
+.cf-report-summary.is-revealing .cf-rpt-donut-total {
+  animation: cfReportCountReveal 0.34s ease-out both;
+}
+
+.cf-report-summary.is-revealing .cf-rpt-lang-vtrack {
+  animation: cfReportDataFade 0.36s cubic-bezier(0.22, 1, 0.36, 1) 70ms both;
+}
+
+.cf-report-summary.is-revealing .cf-rpt-legend {
+  overflow: hidden;
+}
+
+.cf-report-summary.is-revealing .cf-rpt-legend-vals {
+  animation: cfReportCountReveal 0.32s ease-out 40ms both;
+}
+
+.cf-report-summary.is-revealing .cf-rpt-summary-block:nth-child(3) .cf-rpt-legend-item,
+.cf-report-summary.is-revealing .cf-rpt-summary-block:nth-child(3) .cf-rpt-lang-none {
+  animation: cfReportCountReveal 0.32s ease-out 70ms both;
+}
+
+.cf-report-toolbar.is-revealing .cf-rpt-list-count {
+  animation: cfReportCountReveal 0.32s ease-out both;
+}
+
+.cf-report-list.is-table-mode.is-revealing .cf-vuln-tbody {
+  overflow: hidden;
+}
+
+.cf-report-list.is-table-mode.is-revealing .cf-vuln-tr {
+  animation: cfReportDataFade 0.32s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.cf-report-list.is-table-mode.is-revealing .cf-vuln-tr:nth-child(1) { animation-delay: 0ms; }
+.cf-report-list.is-table-mode.is-revealing .cf-vuln-tr:nth-child(2) { animation-delay: 22ms; }
+.cf-report-list.is-table-mode.is-revealing .cf-vuln-tr:nth-child(3) { animation-delay: 44ms; }
+.cf-report-list.is-table-mode.is-revealing .cf-vuln-tr:nth-child(4) { animation-delay: 66ms; }
+.cf-report-list.is-table-mode.is-revealing .cf-vuln-tr:nth-child(5) { animation-delay: 88ms; }
+.cf-report-list.is-table-mode.is-revealing .cf-vuln-tr:nth-child(6) { animation-delay: 110ms; }
+.cf-report-list.is-table-mode.is-revealing .cf-vuln-tr:nth-child(7) { animation-delay: 132ms; }
+.cf-report-list.is-table-mode.is-revealing .cf-vuln-tr:nth-child(n+8) { animation-delay: 150ms; }
+
+@media (prefers-reduced-motion: reduce) {
+  .cf-report-summary.is-revealing *,
+  .cf-report-toolbar.is-revealing *,
+  .cf-report-list.is-revealing * {
+    animation: none !important;
+  }
+}
+
+.cf-rpt-summary-block {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+}
+
+.cf-rpt-summary-block:not(:last-child) {
+  padding-right: 18px;
+}
+
+.cf-rpt-summary-block:not(:first-child) {
+  padding-left: 18px;
+  border-left: 1px solid var(--kumo-hairline);
+}
+
+.cf-rpt-block-title {
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 1.4;
+  color: var(--kumo-default);
+}
+
+.cf-rpt-legend {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 7px;
+  max-height: 162px;
+  overflow-y: auto;
+}
+
+.cf-rpt-legend-item {
+  width: 100%;
+  border: none;
+  background: transparent;
+  padding: 0;
+  height: 22px;
+  line-height: 22px;
+  font-family: inherit;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  cursor: pointer;
+  transition: opacity 0.15s;
+}
+
+.cf-rpt-legend-name {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+}
+
+.cf-rpt-legend-vals {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 5px;
+  flex-shrink: 0;
+}
+
+.cf-rpt-legend-item.is-static {
+  cursor: default;
+}
+
+.cf-rpt-legend-item.is-dimmed {
+  opacity: 0.35;
+}
+
+.cf-rpt-legend-item:hover:not(.is-static) {
+  opacity: 1;
+}
+
+.cf-rpt-legend-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+.cf-rpt-legend-label {
+  font-size: 12.5px;
+  font-weight: 500;
+  line-height: 22px;
+  color: var(--kumo-subtle);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.cf-rpt-legend-count {
+  font-size: 12.5px;
+  font-weight: 600;
+  line-height: 22px;
+  color: var(--kumo-strong);
+  font-variant-numeric: tabular-nums;
+}
+
+.cf-rpt-lang-none {
+  font-size: 12.5px;
+  color: var(--kumo-placeholder);
+  line-height: 22px;
+}
+
+.cf-drawer-lang-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+/* Side-by-Side Chart + Vertical Legend Stage */
+.cf-rpt-chart-stage {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 16px;
+  min-height: 164px;
+  padding: 2px 0 0;
+}
+
+.cf-rpt-donut-wrap {
+  position: relative;
+  width: 160px;
+  height: 160px;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  user-select: none;
+}
+
+.cf-rpt-donut-svg {
+  width: 160px;
+  height: 160px;
+  max-width: 100%;
+  display: block;
+  overflow: visible;
+}
+
+.cf-rpt-donut-slice {
+  cursor: pointer;
+  outline: none;
+  transform-origin: 108px 108px;
+  transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.2s ease, filter 0.2s ease;
+}
+
+.cf-rpt-donut-slice.is-static {
+  cursor: default;
+}
+
+.cf-rpt-donut-wrap.has-hover .cf-rpt-donut-slice:not(.is-hovered) {
+  opacity: 0.36;
+}
+
+.cf-rpt-donut-slice.is-dimmed {
+  opacity: 0.22;
+}
+
+.cf-rpt-donut-slice:not(.is-static):hover,
+.cf-rpt-donut-slice:not(.is-static).is-hovered {
+  transform: scale(1.045);
+  filter: brightness(1.08);
+  opacity: 1;
+}
+
+.cf-rpt-donut-slice:focus-visible {
+  stroke: var(--kumo-focus);
+  stroke-width: 2;
+}
+
+/* Animated Donut Center Readout Overlay */
+.cf-rpt-donut-center {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  pointer-events: none;
+}
+
+.cf-rpt-donut-center::before {
+  content: '';
+  position: absolute;
+  width: 96px;
+  height: 96px;
+  border-radius: 50%;
+  background: radial-gradient(circle, var(--donut-glow, transparent) 0%, transparent 72%);
+  opacity: 0;
+  transform: scale(0.78);
+  transition: opacity 0.28s ease, transform 0.32s cubic-bezier(0.22, 1, 0.36, 1);
+  pointer-events: none;
+}
+
+.cf-rpt-donut-center.has-focus::before {
+  opacity: 0.16;
+  transform: scale(1);
+}
+
+.cf-rpt-donut-total {
+  position: relative;
+  z-index: 1;
+  font-family: var(--font-sans);
+  font-size: 22px;
+  font-weight: 600;
+  line-height: 1.15;
+  letter-spacing: -0.02em;
+  color: var(--kumo-strong);
+  font-variant-numeric: tabular-nums;
+  will-change: transform;
+}
+
+.cf-rpt-donut-total.is-popping {
+  animation: cfDonutNumPop 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@keyframes cfDonutNumPop {
+  0% {
+    transform: scale(0.92);
+    opacity: 0.72;
+  }
+  100% {
+    transform: scale(1);
+    opacity: 1;
+  }
+}
+
+.cf-rpt-donut-sub-slot {
+  position: relative;
+  z-index: 1;
+  width: 104px;
+  height: 16px;
+  overflow: hidden;
+}
+
+.cf-rpt-donut-sub {
+  position: absolute;
+  inset: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  font-family: var(--font-sans);
+  font-size: 10.5px;
+  font-weight: 500;
+  line-height: 16px;
+  color: var(--kumo-subtle);
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+  transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.2s ease, filter 0.22s ease;
+  will-change: transform, opacity, filter;
+}
+
+.cf-rpt-donut-sub-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+.cf-rpt-donut-sub.is-enter-up {
+  transform: translateY(10px);
+  opacity: 0;
+  filter: blur(2px);
+}
+
+.cf-rpt-donut-sub.is-enter-down {
+  transform: translateY(-10px);
+  opacity: 0;
+  filter: blur(2px);
+}
+
+.cf-rpt-donut-sub.is-leave-up {
+  transform: translateY(-10px);
+  opacity: 0;
+  filter: blur(2px);
+}
+
+.cf-rpt-donut-sub.is-leave-down {
+  transform: translateY(10px);
+  opacity: 0;
+  filter: blur(2px);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cf-rpt-donut-slice,
+  .cf-rpt-donut-center::before,
+  .cf-rpt-donut-sub,
+  .cf-rpt-lang-vseg,
+  .cf-rpt-venn-glow,
+  .cf-rpt-venn-region,
+  .cf-rpt-venn-path,
+  .cf-rpt-venn-count,
+  .cf-rpt-venn-ring {
+    transition: none !important;
+  }
+  .cf-rpt-donut-total.is-popping {
+    animation: none !important;
+  }
+}
+
+/* Detected Language Single Vertical Stacked Bar (Right Column - Paired with Vertical Legend) */
+.cf-rpt-lang-vtrack {
+  width: 26px;
+  height: 148px;
+  padding: 3px;
+  border-radius: 9px;
+  background-color: var(--kumo-recessed);
+  border: 1px solid var(--kumo-hairline);
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  flex-shrink: 0;
+  user-select: none;
+}
+
+.cf-rpt-lang-vseg {
+  position: relative;
+  width: 100%;
+  min-height: 10px;
+  border: none;
+  padding: 0;
+  border-radius: 4px;
+  cursor: pointer;
+  outline: none;
+  transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.2s ease, filter 0.2s ease;
+}
+
+.cf-rpt-lang-vseg:first-child {
+  border-top-left-radius: 6px;
+  border-top-right-radius: 6px;
+}
+
+.cf-rpt-lang-vseg:last-child {
+  border-bottom-left-radius: 6px;
+  border-bottom-right-radius: 6px;
+}
+
+.cf-rpt-lang-vseg.is-static {
+  cursor: default;
+}
+
+.cf-rpt-lang-vtrack.has-hover .cf-rpt-lang-vseg:not(.is-hovered) {
+  opacity: 0.28;
+}
+
+.cf-rpt-lang-vseg.is-dimmed {
+  opacity: 0.22;
+}
+
+.cf-rpt-lang-vseg:not(.is-static):hover,
+.cf-rpt-lang-vseg:not(.is-static).is-hovered {
+  z-index: 2;
+  transform: scale(1.16, 1.045);
+  filter: brightness(1.08);
+  opacity: 1;
+}
+
+.cf-rpt-lang-vseg:focus-visible {
+  box-shadow: 0 0 0 2px var(--kumo-focus);
+}
+
+/* Scanner Overlap 3-Circle Venn Diagram (Middle Column - Tight Crop Beside Vertical Legend) */
+.cf-rpt-venn-wrap {
+  position: relative;
+  width: 158px;
+  height: 148px;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  user-select: none;
+}
+
+.cf-rpt-venn-glow {
+  position: absolute;
+  left: var(--venn-gx, 50%);
+  top: var(--venn-gy, 47%);
+  width: 96px;
+  height: 96px;
+  border-radius: 50%;
+  background: radial-gradient(circle, var(--venn-glow, transparent) 0%, transparent 72%);
+  transform: translate(-50%, -50%) scale(0.76);
+  opacity: 0;
+  pointer-events: none;
+  transition: left 0.28s cubic-bezier(0.22, 1, 0.36, 1),
+    top 0.28s cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 0.26s ease,
+    transform 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.cf-rpt-venn-wrap.has-focus .cf-rpt-venn-glow {
+  opacity: 0.2;
+  transform: translate(-50%, -50%) scale(1);
+}
+
+.cf-rpt-venn-svg {
+  position: relative;
+  z-index: 1;
+  width: 158px;
+  height: 148px;
+  max-width: 100%;
+  display: block;
+  overflow: visible;
+  user-select: none;
+}
+
+.cf-rpt-venn-region {
+  outline: none;
+  transition: opacity 0.2s ease;
+}
+
+.cf-rpt-venn-region:not(.is-empty) {
+  cursor: pointer;
+}
+
+.cf-rpt-venn-region.is-empty {
+  cursor: default;
+}
+
+.cf-rpt-venn-path {
+  stroke: transparent;
+  stroke-width: 1.5;
+  stroke-linejoin: round;
+  transform-box: view-box;
+  transform-origin: 108px 102px;
+  transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1),
+    fill-opacity 0.2s ease,
+    stroke 0.2s ease,
+    stroke-opacity 0.2s ease,
+    filter 0.2s ease;
+}
+
+.cf-rpt-venn-region[data-depth='1'] .cf-rpt-venn-path { fill-opacity: var(--venn-op-1); }
+.cf-rpt-venn-region[data-depth='2'] .cf-rpt-venn-path { fill-opacity: var(--venn-op-2); }
+.cf-rpt-venn-region[data-depth='3'] .cf-rpt-venn-path { fill-opacity: var(--venn-op-3); }
+
+.cf-rpt-venn-region.is-empty .cf-rpt-venn-path {
+  fill-opacity: 0;
+}
+
+.cf-rpt-venn-wrap.has-hover .cf-rpt-venn-region:not(.is-hovered) {
+  opacity: 0.28;
+}
+
+.cf-rpt-venn-region.is-dimmed {
+  opacity: 0.22;
+}
+
+.cf-rpt-venn-region[data-depth='1']:not(.is-empty):hover .cf-rpt-venn-path,
+.cf-rpt-venn-region[data-depth='1']:not(.is-empty).is-hovered .cf-rpt-venn-path { fill-opacity: var(--venn-op-1-hover); }
+.cf-rpt-venn-region[data-depth='2']:not(.is-empty):hover .cf-rpt-venn-path,
+.cf-rpt-venn-region[data-depth='2']:not(.is-empty).is-hovered .cf-rpt-venn-path { fill-opacity: var(--venn-op-2-hover); }
+.cf-rpt-venn-region[data-depth='3']:not(.is-empty):hover .cf-rpt-venn-path,
+.cf-rpt-venn-region[data-depth='3']:not(.is-empty).is-hovered .cf-rpt-venn-path { fill-opacity: var(--venn-op-3-hover); }
+
+.cf-rpt-venn-region:not(.is-empty):hover .cf-rpt-venn-path,
+.cf-rpt-venn-region:not(.is-empty).is-hovered .cf-rpt-venn-path {
+  transform: scale(1.045);
+  filter: brightness(1.08);
+}
+
+.cf-rpt-venn-region:not(.is-empty).is-hovered {
+  opacity: 1;
+}
+
+.cf-rpt-venn-region[data-depth='1'].is-active .cf-rpt-venn-path { fill-opacity: var(--venn-op-1-active); }
+.cf-rpt-venn-region[data-depth='2'].is-active .cf-rpt-venn-path { fill-opacity: var(--venn-op-2-active); }
+.cf-rpt-venn-region[data-depth='3'].is-active .cf-rpt-venn-path { fill-opacity: var(--venn-op-3-active); }
+
+.cf-rpt-venn-region.is-active .cf-rpt-venn-path {
+  stroke: var(--kumo-strong);
+  stroke-opacity: 0.72;
+}
+
+.cf-rpt-venn-region:focus-visible .cf-rpt-venn-path {
+  stroke: var(--kumo-focus);
+  stroke-opacity: 1;
+  stroke-width: 2;
+}
+
+.cf-rpt-venn-count {
+  font-family: var(--font-sans);
+  font-size: 13px;
+  font-weight: 600;
+  fill: var(--kumo-strong);
+  text-anchor: middle;
+  dominant-baseline: central;
+  font-variant-numeric: tabular-nums;
+  pointer-events: none;
+}
+
+.cf-rpt-venn-region.is-center .cf-rpt-venn-count {
+  font-size: 14px;
+}
+
+.cf-rpt-venn-region.is-empty .cf-rpt-venn-count {
+  font-size: 11.5px;
+  font-weight: 500;
+  fill: var(--kumo-placeholder);
+}
+
+.cf-rpt-venn-ring {
+  fill: none;
+  stroke-width: 2.2;
+  stroke-opacity: 0.88;
+  pointer-events: none;
+  transform-box: view-box;
+  transform-origin: 108px 102px;
+  transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1),
+    stroke-width 0.22s cubic-bezier(0.22, 1, 0.36, 1),
+    stroke-opacity 0.2s ease,
+    opacity 0.2s ease,
+    filter 0.22s ease;
+}
+
+.cf-rpt-venn-wrap.has-hover .cf-rpt-venn-ring:not(.is-hovered) {
+  opacity: 0.24;
+}
+
+.cf-rpt-venn-ring.is-dimmed {
+  opacity: 0.22;
+}
+
+.cf-rpt-venn-ring.is-active {
+  stroke-opacity: 1;
+  stroke-width: 2.6;
+}
+
+.cf-rpt-venn-ring.is-hovered {
+  transform: scale(1.045);
+  stroke-width: 2.8;
+  stroke-opacity: 1;
+  opacity: 1;
+  filter: drop-shadow(0 0 6px currentColor);
+}
+
+.cf-rpt-legend-item.is-hover-dimmed {
+  opacity: 0.38;
+}
+
+/* Report List Toolbar (Filter Meta + Reset + Segmented View Toggle) */
+.cf-report-toolbar {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-bottom: -10px;
+}
+
+.cf-report-toolbar[hidden] {
+  display: none;
+}
+
+.cf-rpt-toolbar-left {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  min-width: 0;
+}
+
+.cf-rpt-list-meta {
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 1.4;
+  color: var(--kumo-default);
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.cf-rpt-filter-pair {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 5px;
+  min-width: 0;
+}
+
+.cf-rpt-filter-key {
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--kumo-default);
+}
+
+.cf-rpt-filter-val {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--kumo-strong);
+}
+
+.cf-rpt-filter-val.is-sev {
+  font-size: 13.5px;
+  letter-spacing: 0.01em;
+}
+
+.cf-rpt-filter-sep {
+  width: 1px;
+  height: 12px;
+  background-color: var(--kumo-line);
+  flex-shrink: 0;
+}
+
+.cf-rpt-list-count {
+  font-size: 13px;
+  font-weight: 400;
+  color: var(--kumo-subtle);
+  font-variant-numeric: tabular-nums;
+}
+
+.cf-rpt-reset-btn {
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border-radius: 8px;
+  border: none;
+  background: transparent;
+  color: var(--kumo-subtle);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: background-color 0.15s, color 0.15s;
+}
+
+.cf-rpt-reset-btn svg {
+  width: 14px;
+  height: 14px;
+}
+
+.cf-rpt-reset-btn[hidden] {
+  display: none;
+}
+
+.cf-rpt-reset-btn:hover {
+  background-color: var(--kumo-recessed);
+  color: var(--kumo-default);
+}
+
+.cf-rpt-reset-btn:focus-visible {
+  outline: 2px solid var(--kumo-focus);
+  outline-offset: 1px;
+}
+
+.cf-rpt-seg-tabs {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px;
+  border-radius: 8px;
+  background-color: var(--kumo-recessed);
+  border: 1px solid var(--kumo-hairline);
+  gap: 2px;
+}
+
+.cf-rpt-seg-tab {
+  height: 26px;
+  padding: 0 10px;
+  border-radius: 6px;
+  border: none;
+  background: transparent;
+  color: var(--kumo-subtle);
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 500;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  cursor: pointer;
+  transition: background-color 0.15s, color 0.15s, box-shadow 0.15s;
+}
+
+.cf-rpt-seg-tab:hover:not(.is-active):not(:disabled) {
+  color: var(--kumo-default);
+}
+
+.cf-rpt-seg-tabs.is-loading .cf-rpt-seg-tab {
+  cursor: default;
+}
+
+.cf-rpt-seg-tab.is-active {
+  background-color: var(--kumo-base);
+  color: var(--kumo-strong);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08);
+}
+
+/* Flat Severity Pills */
+.cf-sev-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.45;
+  letter-spacing: 0.01em;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.cf-sev-badge.is-critical { color: var(--sev-critical); background-color: var(--sev-critical-bg); }
+.cf-sev-badge.is-high { color: var(--sev-high); background-color: var(--sev-high-bg); }
+.cf-sev-badge.is-medium { color: var(--sev-medium); background-color: var(--sev-medium-bg); }
+.cf-sev-badge.is-low { color: var(--sev-low); background-color: var(--sev-low-bg); }
+.cf-sev-badge.is-unknown { color: var(--sev-unknown); background-color: var(--sev-unknown-bg); }
+.cf-sev-badge.is-safe { color: var(--sev-safe); background-color: var(--sev-safe-bg); }
+
+/* Cloudflare Security Center / Snyk-Style Minimal Sticky-Header Table (5 Single-Line Resizable Columns) */
+.cf-vuln-thead,
+.cf-vuln-tr {
+  display: grid;
+  grid-template-columns: var(--vt-col-0, 118px) minmax(0, 1fr) var(--vt-col-2, 180px) var(--vt-col-3, 210px) 24px;
+  align-items: center;
+  gap: 14px;
+  padding: 0 14px;
+}
+
+.cf-vuln-thead.is-pkg,
+.cf-vuln-tr.is-pkg {
+  grid-template-columns: var(--vt-pkg-col-0, 118px) minmax(0, 1fr) var(--vt-pkg-col-2, 204px) var(--vt-pkg-col-3, 240px);
+}
+
+.cf-vuln-thead {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  flex-shrink: 0;
+  height: 36px;
+  background-color: var(--kumo-matrix-group-bg);
+  border-bottom: 1px solid var(--kumo-line);
+  font-size: 11.5px;
+  font-weight: 500;
+  color: var(--kumo-subtle);
+  user-select: none;
+}
+
+.cf-vt-th {
+  position: relative;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  min-width: 0;
+}
+
+.cf-vt-th-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.cf-vt-resizer {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  right: -12px;
+  width: 10px;
+  cursor: col-resize;
+  touch-action: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 3;
+}
+
+.cf-vt-resizer::after {
+  content: '';
+  width: 1px;
+  height: 14px;
+  border-radius: 999px;
+  background-color: var(--kumo-line);
+  opacity: 0.75;
+  transition: background-color 0.14s ease, width 0.14s ease, height 0.14s ease, opacity 0.14s ease;
+}
+
+.cf-vt-resizer:hover::after,
+.cf-vt-resizer.is-resizing::after {
+  width: 2px;
+  height: 20px;
+  background-color: var(--accent-blue);
+  opacity: 1;
+}
+
+body.is-col-resizing {
+  cursor: col-resize !important;
+  user-select: none !important;
+}
+
+body.is-col-resizing .cf-vuln-tbody,
+body.is-col-resizing .cf-report-summary,
+body.is-col-resizing .cf-report-toolbar,
+body.is-col-resizing .cf-sidebar {
+  pointer-events: none;
+}
+
+body.is-col-resizing .cf-vuln-tr {
+  transition: none !important;
+}
+
+.cf-vuln-tbody {
+  flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.cf-vuln-tr {
+  flex-shrink: 0;
+  min-height: 46px;
+  padding-top: 6px;
+  padding-bottom: 6px;
+  border-bottom: 1px solid var(--kumo-hairline);
+  background-color: transparent;
+  contain: layout style;
+  content-visibility: auto;
+  contain-intrinsic-size: auto 46px;
+  transition: background-color 0.12s ease;
+}
+
+.cf-vuln-tr:last-child {
+  border-bottom: none;
+}
+
+.cf-vuln-tr:hover {
+  background-color: var(--kumo-elevated);
+}
+
+.cf-vuln-tr.is-clickable {
+  cursor: pointer;
+}
+
+.cf-vuln-tr.is-clickable:focus-visible {
+  outline: 2px solid var(--kumo-focus);
+  outline-offset: -2px;
+}
+
+.cf-vuln-tr.is-selected {
+  background-color: var(--kumo-info-bg);
+  box-shadow: inset 2px 0 0 var(--accent-blue);
+}
+
+/* Col 1: Severity (colored text only) + inline CVSS score */
+.cf-vt-sev {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  line-height: 1.25;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.cf-vt-sev-label {
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+}
+
+.cf-vt-sev-label.is-critical { color: var(--sev-critical); }
+.cf-vt-sev-label.is-high { color: var(--sev-high); }
+.cf-vt-sev-label.is-medium { color: var(--sev-medium); }
+.cf-vt-sev-label.is-low { color: var(--sev-low); }
+.cf-vt-sev-label.is-unknown { color: var(--sev-unknown); }
+
+.cf-vt-cvss {
+  font-size: 11.5px;
+  font-weight: 400;
+  color: var(--kumo-subtle);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+/* Col 2: Advisory ID */
+.cf-vt-vuln {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+}
+
+.cf-vt-id {
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--kumo-default);
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Col 3: Package Name (single-line) */
+.cf-vt-pkg {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+}
+
+.cf-vt-pkg-name {
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--kumo-default);
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Col 4: Version (single-line Kumo typography: current -> fix) */
+.cf-vt-ver {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  line-height: 1.3;
+  font-family: var(--font-sans);
+  font-size: 12.5px;
+  font-variant-numeric: tabular-nums;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+}
+
+.cf-vt-ver-cur {
+  font-weight: 400;
+  color: var(--kumo-subtle);
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.cf-vt-ver-arrow {
+  display: inline-flex;
+  align-items: center;
+  color: var(--kumo-placeholder);
+  flex-shrink: 0;
+}
+
+.cf-vt-ver-fix {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 3px;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.cf-vt-ver-target {
+  font-weight: 600;
+  color: var(--accent-blue);
+}
+
+.cf-vt-ver-suffix {
+  font-size: 11.5px;
+  font-weight: 400;
+  color: var(--kumo-subtle);
+}
+
+.cf-vt-ver-none {
+  font-size: 12px;
+  color: var(--kumo-placeholder);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Col 4 (Package View): Horizontal Stacked Bar + Total Count */
+.cf-vt-dist {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-width: 0;
+  overflow: hidden;
+}
+
+.cf-vt-dist-bar {
+  flex: 1;
+  min-width: 0;
+  height: 7px;
+  padding: 1px;
+  border-radius: 999px;
+  background-color: var(--kumo-recessed);
+  display: flex;
+  gap: 2px;
+  overflow: hidden;
+}
+
+.cf-vt-dist-seg {
+  height: 100%;
+  min-width: 5px;
+  border-radius: 999px;
+  transition: filter 0.15s ease;
+}
+
+.cf-vuln-tr.is-pkg:hover .cf-vt-dist-seg {
+  filter: brightness(1.06);
+}
+
+.cf-vt-dist-total {
+  min-width: 40px;
+  text-align: right;
+  font-size: 12.5px;
+  color: var(--kumo-default);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.cf-vt-dist-total b {
+  font-weight: 600;
+}
+
+.cf-vt-dist-total span {
+  font-size: 11.5px;
+  font-weight: 400;
+  color: var(--kumo-subtle);
+  margin-left: 1px;
+}
+
+/* Col 5: Action / Chevron Affordance */
+.cf-vt-act {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+}
+
+.cf-vt-chevron {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--kumo-placeholder);
+  transition: color 0.14s ease, transform 0.16s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.cf-vuln-tr.is-clickable:hover .cf-vt-chevron,
+.cf-vuln-tr.is-clickable.is-selected .cf-vt-chevron {
+  color: var(--kumo-default);
+  transform: translateX(2px);
+}
+
+.cf-vt-chevron.is-skel {
+  opacity: 0.28;
+}
+
+/* Empty State inside Standard Report Table */
+.cf-vuln-tbody-empty {
+  flex: 1;
+  min-height: 160px;
+  padding: 28px 16px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 13.5px;
+  color: var(--kumo-subtle);
+}
+
+.cf-report-list.is-table-mode.is-revealing .cf-vuln-tbody-empty {
+  animation: cfListReveal 0.3s ease-out both;
+}
+
+.cf-report-error-inline {
+  flex-direction: column;
+  gap: 12px;
+}
+
+.cf-report-error-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+/* Vulnerability Detail Slide-Over Drawer (Cloudflare Kumo Inspector Style) */
+.cf-vuln-drawer {
+  width: 540px;
+}
+
+.cf-vuln-drawer-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.cf-vuln-drawer-id {
+  font-family: var(--font-sans);
+  font-size: 15px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  font-variant-numeric: tabular-nums;
+  color: var(--kumo-strong);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+#vulnDrawerBadge {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  flex-shrink: 0;
+}
+
+.cf-drawer-head-sep {
+  width: 1px;
+  height: 13px;
+  background-color: var(--kumo-line);
+}
+
+.cf-drawer-sev-inline {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 5px;
+}
+
+.cf-vuln-drawer-nav {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  flex-shrink: 0;
+}
+
+.cf-vuln-drawer-pos {
+  font-size: 12px;
+  color: var(--kumo-subtle);
+  font-variant-numeric: tabular-nums;
+  margin-right: 6px;
+}
+
+.cf-drawer-step-btn {
+  width: 28px;
+  height: 28px;
+}
+
+.cf-drawer-step-btn:disabled {
+  opacity: 0.3;
+  cursor: default;
+  pointer-events: none;
+}
+
+.cf-drawer-nav-sep {
+  width: 1px;
+  height: 14px;
+  background-color: var(--kumo-line);
+  margin: 0 4px;
+}
+
+.cf-drawer-translate-btn {
+  position: relative;
+}
+
+.cf-drawer-translate-btn.is-active {
+  color: var(--accent-blue);
+  background-color: var(--accent-blue-tint);
+}
+
+.cf-drawer-translate-btn.is-active:hover {
+  color: var(--accent-blue);
+  background-color: var(--accent-blue-tint);
+  filter: brightness(0.96);
+}
+
+.cf-drawer-translate-btn.is-loading {
+  cursor: wait;
+  color: var(--accent-blue);
+}
+
+.cf-drawer-translate-btn.is-loading svg {
+  opacity: 0;
+}
+
+.cf-drawer-translate-btn.is-loading::after {
+  content: '';
+  position: absolute;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  border: 1.75px solid var(--kumo-line);
+  border-top-color: var(--accent-blue);
+  animation: cfSpin 0.65s linear infinite;
+}
+
+@keyframes cfTranslateFade {
+  from {
+    opacity: 0.35;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+.cf-drawer-headline.is-translated-fade,
+.cf-drawer-desc.is-translated-fade {
+  animation: cfTranslateFade 0.2s ease-out both;
+}
+
+.cf-vuln-drawer-body {
+  padding: 20px 24px 28px;
+  gap: 20px;
+}
+
+.cf-drawer-headline {
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.5;
+  letter-spacing: -0.01em;
+  color: var(--kumo-strong);
+}
+
+/* Kumo 1-Column Spec Table (matches main report table & reference table) */
+.cf-drawer-props {
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--kumo-line);
+  border-radius: 10px;
+  background-color: var(--kumo-base);
+  overflow: hidden;
+  flex-shrink: 0;
+}
+
+.cf-drawer-prop-row {
+  display: grid;
+  grid-template-columns: 104px minmax(0, 1fr);
+  min-height: 38px;
+  border-bottom: 1px solid var(--kumo-hairline);
+  font-size: 13px;
+  line-height: 1.45;
+}
+
+.cf-drawer-prop-row:last-child {
+  border-bottom: none;
+}
+
+.cf-drawer-prop-row dt {
+  padding: 9px 14px;
+  background-color: var(--kumo-matrix-group-bg);
+  border-right: 1px solid var(--kumo-hairline);
+  font-size: 11.5px;
+  font-weight: 500;
+  color: var(--kumo-subtle);
+  white-space: nowrap;
+  display: flex;
+  align-items: center;
+}
+
+.cf-drawer-prop-row dd {
+  padding: 8px 14px;
+  color: var(--kumo-default);
+  min-width: 0;
+  overflow-wrap: anywhere;
+  display: flex;
+  align-items: center;
+}
+
+.cf-drawer-pkg-name {
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--kumo-strong);
+}
+
+.cf-drawer-ver-line {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  min-width: 0;
+}
+
+.cf-drawer-ver-line .cf-vt-ver {
+  flex-wrap: wrap;
+  overflow: visible;
+}
+
+.cf-drawer-alt-fix {
+  font-size: 11.5px;
+  color: var(--kumo-subtle);
+  margin-left: 4px;
+}
+
+.cf-drawer-scanners {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.cf-drawer-scanner-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  color: var(--kumo-default);
+}
+
+.cf-drawer-cwe-list {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.cf-drawer-cwe-link {
+  font-size: 13px;
+  color: var(--kumo-default);
+  font-variant-numeric: tabular-nums;
+  text-decoration: none;
+  transition: color 0.14s ease;
+}
+
+a.cf-drawer-cwe-link:hover {
+  color: var(--accent-blue);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.cf-drawer-inline-dot {
+  color: var(--kumo-placeholder);
+}
+
+.cf-drawer-date {
+  font-variant-numeric: tabular-nums;
+  color: var(--kumo-default);
+}
+
+.cf-drawer-files {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.cf-drawer-file-path {
+  font-size: 13px;
+  color: var(--kumo-default);
+  overflow-wrap: anywhere;
+}
+
+/* Drawer Sections (Description & References - Unboxed Hairline Rhythm) */
+.cf-drawer-section {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding-top: 18px;
+  border-top: 1px solid var(--kumo-hairline);
+}
+
+.cf-drawer-section-title {
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--kumo-subtle);
+}
+
+/* Markdown inside Drawer */
+.cf-md {
+  font-size: 13px;
+  line-height: 1.7;
+  color: var(--kumo-default);
+}
+
+.cf-md-h {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--kumo-strong);
+  margin: 14px 0 6px;
+}
+
+.cf-md > .cf-md-h:first-child { margin-top: 0; }
+.cf-md-p { margin: 0 0 8px; overflow-wrap: anywhere; }
+.cf-md-p:last-child { margin-bottom: 0; }
+.cf-md-list { margin: 0 0 8px; padding-left: 18px; }
+.cf-md-list li { margin-bottom: 4px; overflow-wrap: anywhere; }
+
+.cf-md-code {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  padding: 1px 5px;
+  border-radius: 4px;
+  background-color: var(--kumo-recessed);
+  border: 1px solid var(--kumo-line);
+  color: var(--kumo-strong);
+}
+
+.cf-md-codeblock {
+  margin: 10px 0 12px;
+  border-radius: 9px;
+  border: 1px solid var(--kumo-line);
+  background-color: var(--kumo-canvas);
+  overflow: hidden;
+}
+
+.cf-md-codehead {
+  height: 30px;
+  padding: 0 8px 0 12px;
+  background-color: var(--kumo-matrix-group-bg);
+  border-bottom: 1px solid var(--kumo-hairline);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.cf-md-codelang {
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--kumo-subtle);
+  user-select: none;
+}
+
+.cf-md-code-copy {
+  height: 22px;
+  padding: 0 7px;
+  border-radius: 6px;
+  border: none;
+  background: transparent;
+  color: var(--kumo-subtle);
+  font-family: inherit;
+  font-size: 11px;
+  font-weight: 500;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  cursor: pointer;
+  transition: background-color 0.14s ease, color 0.14s ease;
+}
+
+.cf-md-code-copy:hover {
+  background-color: var(--kumo-recessed);
+  color: var(--kumo-default);
+}
+
+.cf-md-pre {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  line-height: 1.6;
+  padding: 12px 14px;
+  margin: 0;
+  background-color: transparent;
+  color: var(--kumo-default);
+  overflow-x: auto;
+  white-space: pre;
+  tab-size: 2;
+}
+
+.cf-md-pre code {
+  font-family: inherit;
+  display: block;
+}
+
+/* IDE Syntax Highlight Tokens */
+.cf-hl-kw { color: var(--hl-kw); }
+.cf-hl-str { color: var(--hl-str); }
+.cf-hl-num { color: var(--hl-num); }
+.cf-hl-fn { color: var(--hl-fn); }
+.cf-hl-type { color: var(--hl-type); }
+.cf-hl-prop { color: var(--hl-prop); }
+.cf-hl-tag { color: var(--hl-tag); }
+.cf-hl-cmt { color: var(--hl-cmt); font-style: italic; }
+.cf-hl-meta { color: var(--hl-meta); }
+.cf-hl-var { color: var(--hl-var); }
+.cf-hl-punct { color: var(--hl-punct); }
+.cf-hl-line { display: block; margin: 0 -14px; padding: 0 14px; }
+.cf-hl-add { color: var(--hl-add); background-color: var(--hl-add-bg); }
+.cf-hl-del { color: var(--hl-del); background-color: var(--hl-del-bg); }
+
+.cf-md-table-wrap { overflow-x: auto; margin: 8px 0 10px; }
+.cf-md-table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+.cf-md-table th, .cf-md-table td { text-align: left; padding: 7px 10px; border-bottom: 1px solid var(--kumo-line); vertical-align: top; }
+.cf-md-table th { background-color: var(--kumo-recessed); color: var(--kumo-strong); font-weight: 600; }
+.cf-md-link { color: var(--accent-blue); text-decoration: none; }
+.cf-md-link:hover { text-decoration: underline; }
+
+/* Reference Table (matches main report table style) */
+.cf-ref-table {
+  border: 1px solid var(--kumo-line);
+  border-radius: 10px;
+  background-color: var(--kumo-base);
+  overflow: hidden;
+}
+
+.cf-ref-thead,
+.cf-ref-tr {
+  display: grid;
+  grid-template-columns: 90px minmax(0, 1fr) 20px;
+  align-items: center;
+  gap: 14px;
+  padding: 0 14px;
+}
+
+.cf-ref-thead {
+  height: 36px;
+  background-color: var(--kumo-matrix-group-bg);
+  border-bottom: 1px solid var(--kumo-line);
+  font-size: 11.5px;
+  font-weight: 500;
+  color: var(--kumo-subtle);
+  user-select: none;
+}
+
+.cf-ref-tbody {
+  display: flex;
+  flex-direction: column;
+}
+
+.cf-ref-tr {
+  min-height: 44px;
+  padding-top: 6px;
+  padding-bottom: 6px;
+  border-bottom: 1px solid var(--kumo-hairline);
+  background-color: transparent;
+  text-decoration: none;
+  cursor: pointer;
+  transition: background-color 0.12s ease;
+}
+
+.cf-ref-tr:last-child {
+  border-bottom: none;
+}
+
+.cf-ref-tr:hover {
+  background-color: var(--kumo-elevated);
+}
+
+.cf-ref-source {
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--kumo-subtle);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.cf-ref-label {
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--kumo-default);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-variant-numeric: tabular-nums;
+  transition: color 0.12s ease;
+}
+
+.cf-ref-tr:hover .cf-ref-label {
+  color: var(--accent-blue);
+}
+
+.cf-ref-ext {
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-end;
+  color: var(--kumo-placeholder);
+  transition: color 0.12s ease;
+}
+
+.cf-ref-tr:hover .cf-ref-ext {
+  color: var(--kumo-default);
+}

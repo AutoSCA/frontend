@@ -1,0 +1,738 @@
+/* =========================================================
+   8. Cloudflare-Style Minimal Auth Page (/login)
+   ========================================================= */
+.cf-auth-shell {
+  width: 100%;
+  height: 100vh;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  background-color: var(--kumo-canvas);
+}
+
+.cf-auth-topbar {
+  height: var(--header-height);
+  padding: 0 16px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-shrink: 0;
+}
+
+.cf-auth-back-btn {
+  width: 34px;
+  height: 34px;
+  border-radius: 8px;
+  border: none;
+  background: transparent;
+  color: var(--kumo-subtle);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: background-color 0.15s, color 0.15s;
+}
+
+.cf-auth-back-btn:hover {
+  background-color: var(--kumo-recessed);
+  color: var(--kumo-default);
+}
+
+.cf-auth-main {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  display: flex;
+  flex-direction: column;
+}
+
+.cf-auth-container {
+  width: 100%;
+  min-width: 380px;
+  max-width: 420px;
+  padding: 20px 20px 10vh;
+  margin: auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  flex-shrink: 0;
+}
+
+.cf-auth-title {
+  font-size: 25px;
+  font-weight: 600;
+  line-height: 1.3;
+  letter-spacing: -0.025em;
+  color: var(--kumo-strong);
+  text-align: center;
+  margin-bottom: 30px;
+}
+
+.cf-auth-form {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.cf-auth-form--login {
+  align-items: stretch;
+  gap: 12px;
+}
+
+.cf-auth-step-panel {
+  animation: cfAuthStepIn 0.24s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes cfAuthStepIn {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/* Cloudflare-style Single-Border Field */
+.cf-auth-field {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+}
+
+.cf-auth-single-input {
+  width: 100%;
+  height: 44px;
+  padding: 0 14px;
+  border-radius: 8px;
+  border: 1px solid var(--kumo-line);
+  background-color: var(--kumo-base);
+  color: var(--kumo-default);
+  font-family: inherit;
+  font-size: 14.5px;
+  outline: none;
+  transition: border-color 0.15s, box-shadow 0.15s;
+}
+
+.cf-auth-single-input::placeholder {
+  color: var(--kumo-placeholder);
+}
+
+.cf-auth-single-input:focus {
+  border-color: var(--kumo-focus);
+  box-shadow: 0 0 0 2px var(--kumo-focus-ring);
+}
+
+.cf-auth-single-input.is-invalid {
+  border-color: var(--accent-red);
+}
+
+.cf-auth-single-input.is-invalid:focus {
+  border-color: var(--accent-red);
+  box-shadow: 0 0 0 2px var(--accent-red-tint);
+}
+
+.cf-auth-single-input:-webkit-autofill,
+.cf-auth-single-input:-webkit-autofill:hover,
+.cf-auth-single-input:-webkit-autofill:focus {
+  -webkit-text-fill-color: var(--kumo-default);
+  caret-color: var(--kumo-default);
+  -webkit-box-shadow: 0 0 0 1000px var(--kumo-base) inset;
+  box-shadow: 0 0 0 1000px var(--kumo-base) inset;
+  transition: background-color 9999s ease-out 0s;
+}
+
+.cf-auth-single-input.is-locked {
+  background-color: var(--kumo-elevated);
+  border-color: var(--kumo-hairline);
+  color: var(--kumo-subtle);
+  cursor: not-allowed;
+}
+
+.cf-auth-single-input.is-locked:-webkit-autofill {
+  -webkit-text-fill-color: var(--kumo-subtle);
+  -webkit-box-shadow: 0 0 0 1000px var(--kumo-elevated) inset;
+  box-shadow: 0 0 0 1000px var(--kumo-elevated) inset;
+}
+
+.cf-auth-pw-wrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.cf-auth-single-input--pw {
+  padding-right: 44px;
+}
+
+.cf-auth-pw-toggle {
+  position: absolute;
+  right: 7px;
+  width: 30px;
+  height: 30px;
+  border-radius: 6px;
+  border: none;
+  background: transparent;
+  color: var(--kumo-subtle);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: background-color 0.15s, color 0.15s;
+}
+
+.cf-auth-pw-toggle:hover {
+  background-color: var(--kumo-recessed);
+  color: var(--kumo-default);
+}
+
+/* Smooth Collapsible Inline Error */
+.cf-auth-error-collapse {
+  display: grid;
+  grid-template-rows: 0fr;
+  margin-top: 0;
+  opacity: 0;
+  transition:
+    grid-template-rows 0.24s cubic-bezier(0.22, 1, 0.36, 1),
+    margin-top 0.24s cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 0.18s ease;
+}
+
+.cf-auth-error-collapse.is-open {
+  grid-template-rows: 1fr;
+  margin-top: 6px;
+  opacity: 1;
+}
+
+.cf-auth-error-collapse-inner {
+  overflow: hidden;
+  min-height: 0;
+}
+
+.cf-auth-field-error {
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--accent-red);
+  transform: translateY(-4px);
+  transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.cf-auth-error-collapse.is-open .cf-auth-field-error {
+  transform: translateY(0);
+}
+
+/* Signup Step 1 -> 2 Smooth OTP Expand Below Locked Email */
+.cf-auth-step-stack {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+}
+
+.cf-auth-otp-collapse {
+  display: grid;
+  grid-template-rows: 0fr;
+  margin-top: 0;
+  margin-bottom: 0;
+  opacity: 0;
+  pointer-events: none;
+  transition:
+    grid-template-rows 0.34s cubic-bezier(0.22, 1, 0.36, 1),
+    margin-top 0.34s cubic-bezier(0.22, 1, 0.36, 1),
+    margin-bottom 0.34s cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 0.24s ease;
+}
+
+.cf-auth-otp-collapse.is-open {
+  grid-template-rows: 1fr;
+  margin-top: 9px;
+  margin-bottom: -3px;
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.cf-auth-otp-collapse-inner {
+  overflow: hidden;
+  min-height: 0;
+  margin: 0 -3px;
+}
+
+.cf-auth-otp-slot {
+  padding: 3px;
+  transform: translateY(-6px);
+  transition: transform 0.34s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.cf-auth-otp-collapse.is-open .cf-auth-otp-slot {
+  transform: translateY(0);
+}
+
+/* Verification Code Single Field with Inline Timer */
+.cf-auth-single-input--timer {
+  padding-right: 68px;
+  font-variant-numeric: tabular-nums;
+}
+
+.cf-auth-input-timer {
+  position: absolute;
+  right: 14px;
+  font-size: 13px;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  color: var(--kumo-subtle);
+  pointer-events: none;
+  user-select: none;
+}
+
+/* Remember Email Custom Checkbox (left-aligned above primary submit button) */
+.cf-auth-remember {
+  position: relative;
+  margin-top: 6px;
+  display: inline-flex;
+  align-items: center;
+  align-self: flex-start;
+  gap: 9px;
+  font-size: 13.5px;
+  line-height: 1;
+  color: var(--kumo-subtle);
+  cursor: pointer;
+  user-select: none;
+}
+
+.cf-auth-checkbox-input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: 0;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.cf-auth-checkbox-box {
+  width: 18px;
+  height: 18px;
+  flex-shrink: 0;
+  border-radius: 3px;
+  border: 1.5px solid var(--kumo-badge-border);
+  background-color: var(--kumo-base);
+  color: var(--accent-blue-text);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: background-color 0.16s ease, border-color 0.16s ease, box-shadow 0.16s ease;
+}
+
+.cf-auth-checkbox-input:focus-visible+.cf-auth-checkbox-box {
+  border-color: var(--kumo-focus);
+  box-shadow: 0 0 0 2px var(--kumo-focus-ring);
+}
+
+.cf-auth-checkbox-input:checked+.cf-auth-checkbox-box {
+  background-color: var(--accent-blue);
+  border-color: var(--accent-blue);
+}
+
+.cf-auth-checkbox-input:disabled+.cf-auth-checkbox-box {
+  opacity: 0.55;
+}
+
+.cf-auth-checkbox-icon {
+  display: block;
+  opacity: 0;
+  transform: scale(0.8);
+  transition: opacity 0.14s ease, transform 0.18s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.cf-auth-checkbox-icon path {
+  stroke-dasharray: 20;
+  stroke-dashoffset: 20;
+  transition: stroke-dashoffset 0.2s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.cf-auth-checkbox-input:checked+.cf-auth-checkbox-box .cf-auth-checkbox-icon {
+  opacity: 1;
+  transform: scale(1);
+}
+
+.cf-auth-checkbox-input:checked+.cf-auth-checkbox-box .cf-auth-checkbox-icon path {
+  stroke-dashoffset: 0;
+}
+
+/* Primary Full-Width Submit Button */
+.cf-auth-submit {
+  margin-top: 6px;
+  width: 100%;
+  height: 44px;
+  border-radius: 8px;
+  gap: 8px;
+  font-size: 14.5px;
+  font-weight: 500;
+  box-shadow: none;
+}
+
+.cf-auth-submit.is-loading::before {
+  width: 14px;
+  height: 14px;
+  border-width: 1.75px;
+  opacity: 1;
+}
+
+/* Bottom Link */
+.cf-auth-links {
+  margin-top: 26px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  font-size: 13.5px;
+  color: var(--kumo-subtle);
+}
+
+.cf-auth-links-stack {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+}
+
+.cf-auth-link-row {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.cf-auth-switch-link {
+  border: none;
+  background: transparent;
+  padding: 0;
+  font-family: inherit;
+  font-size: 13.5px;
+  font-weight: 500;
+  color: var(--kumo-link);
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.cf-auth-switch-link:hover:not(:disabled) {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.cf-auth-switch-link:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.cf-auth-site-footer {
+  margin-top: 28px;
+  padding: 0;
+}
+
+/* Topbar Auth Controls (Subtle Divider + Accent Ghost Login Button) */
+.cf-topbar-divider {
+  width: 1px;
+  height: 18px;
+  margin: 0 4px;
+  background-color: var(--kumo-line);
+  flex-shrink: 0;
+}
+
+.cf-topbar-login-btn {
+  height: 34px;
+  padding: 0 8px;
+  border-radius: 8px;
+  border: none;
+  background: transparent;
+  color: var(--accent-blue);
+  font-family: inherit;
+  font-size: 13.5px;
+  font-weight: 500;
+  line-height: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color 0.15s, color 0.15s;
+}
+
+.cf-topbar-login-btn:hover {
+  background-color: var(--accent-blue-tint);
+  color: var(--accent-blue-hover);
+}
+
+.cf-topbar-login-btn:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 2px var(--kumo-focus-ring);
+}
+
+.cf-topbar-logout-btn:hover:not(:disabled) {
+  color: var(--accent-red);
+  background-color: var(--accent-red-tint);
+}
+
+.cf-topbar-logout-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+/* Sidebar Top Account Header (Full-Bleed Hairline Aligned with 58px Topbar & Nav Icon Rail) */
+.cf-sidebar-user-header {
+  height: var(--header-height);
+  padding: 0 16px 0 26px;
+  border-bottom: 1px solid var(--kumo-line);
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-shrink: 0;
+  overflow: hidden;
+  color: var(--kumo-default);
+}
+
+.cf-sidebar-user-email {
+  flex: 1;
+  min-width: 0;
+  font-size: 13.5px;
+  font-weight: 500;
+  color: var(--kumo-default);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.cf-app-grid.collapsed .cf-sidebar-user-header {
+  padding: 0;
+  justify-content: center;
+  gap: 0;
+}
+
+.cf-app-grid.collapsed .cf-sidebar-user-email {
+  display: none;
+}
+
+/* Centered Confirmation Modal (Logout, etc.) */
+.cf-confirm-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 140;
+  padding: 16px;
+  background-color: rgba(0, 0, 0, 0.52);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.2s ease;
+}
+
+.cf-confirm-backdrop.is-open {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.cf-confirm-card {
+  width: 100%;
+  max-width: 368px;
+  border-radius: 12px;
+  border: 1px solid var(--kumo-line);
+  background-color: var(--kumo-base);
+  box-shadow: 0 20px 48px rgba(0, 0, 0, 0.24);
+  overflow: hidden;
+  transform: translateY(6px) scale(0.97);
+  transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.cf-confirm-backdrop.is-open .cf-confirm-card {
+  transform: translateY(0) scale(1);
+}
+
+.cf-confirm-header {
+  padding: 20px 20px 0;
+  display: flex;
+  align-items: center;
+  flex-shrink: 0;
+}
+
+.cf-confirm-body {
+  padding: 12px 20px 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.cf-confirm-title {
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 1.35;
+  letter-spacing: -0.015em;
+  color: var(--kumo-strong);
+}
+
+.cf-confirm-desc {
+  font-size: 13.5px;
+  line-height: 1.55;
+  color: var(--kumo-subtle);
+}
+
+.cf-confirm-footer {
+  padding: 0 20px 20px;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.cf-kumo-btn-danger {
+  background-color: var(--accent-red);
+  border-color: var(--accent-red);
+  color: #ffffff;
+}
+
+.cf-kumo-btn-danger:hover:not(:disabled) {
+  background-color: #d9382b;
+  border-color: #d9382b;
+}
+
+:root[data-theme='dark'] .cf-kumo-btn-danger:hover:not(:disabled) {
+  background-color: #e0564b;
+  border-color: #e0564b;
+}
+
+.cf-kumo-btn-soft {
+  background-color: rgba(23, 23, 23, 0.06);
+  border-color: transparent;
+  box-shadow: none;
+  color: var(--kumo-default);
+  transition: background-color 0.15s, color 0.15s;
+}
+
+.cf-kumo-btn-soft:hover:not(:disabled) {
+  background-color: rgba(23, 23, 23, 0.11);
+}
+
+:root[data-theme='dark'] .cf-kumo-btn-soft {
+  background-color: rgba(237, 237, 237, 0.09);
+}
+
+:root[data-theme='dark'] .cf-kumo-btn-soft:hover:not(:disabled) {
+  background-color: rgba(237, 237, 237, 0.15);
+}
+
+.cf-kumo-btn-danger-ghost {
+  background-color: rgba(234, 67, 53, 0.1);
+  border-color: transparent;
+  box-shadow: none;
+  color: var(--accent-red);
+  transition: background-color 0.15s, color 0.15s;
+}
+
+.cf-kumo-btn-danger-ghost:hover:not(:disabled) {
+  background-color: rgba(234, 67, 53, 0.17);
+  color: var(--accent-red);
+}
+
+:root[data-theme='dark'] .cf-kumo-btn-danger-ghost {
+  background-color: rgba(238, 103, 92, 0.15);
+}
+
+:root[data-theme='dark'] .cf-kumo-btn-danger-ghost:hover:not(:disabled) {
+  background-color: rgba(238, 103, 92, 0.24);
+}
+
+.cf-kumo-btn-primary.is-loading::before,
+.cf-kumo-btn-primary-ghost.is-loading::before,
+.cf-kumo-btn-danger.is-loading::before,
+.cf-kumo-btn-danger-ghost.is-loading::before {
+  opacity: 1;
+}
+
+/* =========================================================
+   9. Account Settings Page (/settings)
+   ========================================================= */
+.cf-settings-list {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.cf-settings-card {
+  width: 100%;
+  border-radius: 8px;
+  border: 1px solid var(--kumo-line);
+  background-color: var(--kumo-illustration-bg);
+  overflow: hidden;
+  flex-shrink: 0;
+}
+
+.cf-settings-card-row {
+  min-height: 58px;
+  padding: 12px 20px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24px;
+  border-bottom: 1px solid var(--kumo-hairline);
+}
+
+.cf-settings-card-row:last-child {
+  border-bottom: none;
+}
+
+.cf-settings-card-title {
+  font-size: 13.5px;
+  font-weight: 500;
+  line-height: 1.4;
+  color: var(--kumo-default);
+}
+
+.cf-settings-email-value {
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--kumo-subtle);
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+
+/* Settings Action Modal (Password Change / Delete Account) */
+.cf-settings-modal-card {
+  max-width: 400px;
+}
+
+.cf-settings-modal-fields {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.cf-settings-modal-input {
+  height: 40px;
+  font-size: 13.5px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cf-auth-step-panel {
+    animation: none;
+  }
+
+  .cf-auth-otp-collapse,
+  .cf-auth-otp-slot,
+  .cf-auth-error-collapse,
+  .cf-auth-field-error,
+  .cf-auth-checkbox-box,
+  .cf-auth-checkbox-icon,
+  .cf-auth-checkbox-icon path,
+  .cf-confirm-backdrop,
+  .cf-confirm-card {
+    transition: none;
+  }
+}
