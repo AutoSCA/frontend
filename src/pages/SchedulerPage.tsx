@@ -8,7 +8,7 @@ import { useAppData } from '../context/AppDataContext';
 import { useAuth } from '../context/AuthContext';
 import { useI18n } from '../context/I18nContext';
 import type { SchedulerItem } from '../types';
-import { formatRepoName, formatScheduleTime } from '../utils/format';
+import { formatRepoName, formatScheduleTime, getHttpStatusHeading } from '../utils/format';
 
 function SchedulerSkeletonList({ count }: { count: number }) {
   const n = Math.max(1, Math.min(8, count));
@@ -44,6 +44,7 @@ export function SchedulerPage() {
     schedulerLoading,
     schedulerLoaded,
     schedulerRevealing,
+    schedulerErrorStatus,
     pending,
     loadSchedulerList,
     toggleSchedulerStatus,
@@ -71,6 +72,15 @@ export function SchedulerPage() {
   }, [loadSchedulerList, user]);
 
   if (!user) return null;
+
+  const statusHeading = !schedulerLoading ? getHttpStatusHeading(schedulerErrorStatus) : null;
+  if (statusHeading) {
+    return (
+      <div className="cf-status-view cf-view" id="schedulerStatusView">
+        <h1 className="cf-hero-heading">{statusHeading}</h1>
+      </div>
+    );
+  }
 
   const revealCls = schedulerRevealing ? ' is-revealing' : '';
 

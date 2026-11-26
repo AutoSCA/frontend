@@ -10,6 +10,7 @@ import {
   type ReactNode,
 } from 'react';
 import {
+  ApiError,
   apiDeleteSandbox,
   apiDeleteScheduler,
   apiGetReport,
@@ -23,7 +24,7 @@ import {
 } from '../api/autosca';
 import { HOURLY_REFRESH_SECOND, POLL_INTERVAL_MS } from '../constants/api';
 import type { NormalizedReport, SandboxItem, SchedulerItem } from '../types';
-import { normalizeGithubUrl, parseStatus } from '../utils/format';
+import { getHttpStatusHeading, normalizeGithubUrl, parseStatus } from '../utils/format';
 import { normalizeReportPayload } from '../utils/report';
 import { useAuth } from './AuthContext';
 import { useI18n } from './I18nContext';
@@ -53,9 +54,11 @@ interface AppDataContextValue {
   sandboxLoading: boolean;
   sandboxLoaded: boolean;
   sandboxRevealing: boolean;
+  sandboxErrorStatus: number | null;
   schedulerLoading: boolean;
   schedulerLoaded: boolean;
   schedulerRevealing: boolean;
+  schedulerErrorStatus: number | null;
   pending: Set<string>;
   counts: { running: number; completed: number; failed: number };
   litTrackerRef: MutableRefObject<LitStepTracker>;
@@ -93,9 +96,11 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
   const [sandboxLoading, setSandboxLoading] = useState(true);
   const [sandboxLoaded, setSandboxLoaded] = useState(false);
   const [sandboxRevealing, setSandboxRevealing] = useState(false);
+  const [sandboxErrorStatus, setSandboxErrorStatus] = useState<number | null>(null);
   const [schedulerLoading, setSchedulerLoading] = useState(false);
   const [schedulerLoaded, setSchedulerLoaded] = useState(false);
   const [schedulerRevealing, setSchedulerRevealing] = useState(false);
+  const [schedulerErrorStatus, setSchedulerErrorStatus] = useState<number | null>(null);
   const [pending, setPending] = useState<Set<string>>(() => new Set());
 
   const sandboxRevealTimerRef = useRef<number | null>(null);
@@ -160,6 +165,7 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
           window.clearTimeout(sandboxRevealTimerRef.current);
           sandboxRevealTimerRef.current = null;
         }
+        setSandboxErrorStatus(null);
         setSandboxRevealing(false);
         setSandboxLoading(true);
         sandboxLoadingRef.current = true;
@@ -169,6 +175,7 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
         if (seq !== sandboxLoadSeqRef.current) return itemsRef.current;
         const nextItems = Array.isArray(res.data) ? res.data : [];
         const wasLoading = sandboxLoadingRef.current;
+        setSandboxErrorStatus(null);
         setItems(nextItems);
         itemsRef.current = nextItems;
         setSandboxLoading(false);
@@ -180,11 +187,18 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
       } catch (err) {
         if (seq !== sandboxLoadSeqRef.current) return itemsRef.current;
         const wasLoading = sandboxLoadingRef.current;
+        const status = err instanceof ApiError ? err.status : null;
+        const statusHeading = getHttpStatusHeading(status);
+        if (showLoading || itemsRef.current.length === 0) {
+          setSandboxErrorStatus(status);
+        }
         setSandboxLoading(false);
         sandboxLoadingRef.current = false;
         setSandboxLoaded(true);
         if (wasLoading) triggerSandboxReveal();
-        showToast(err instanceof Error ? err.message : t('toast.listLoadError'));
+        if (!statusHeading || (!showLoading && itemsRef.current.length > 0)) {
+          showToast(err instanceof Error ? err.message : t('toast.listLoadError'));
+        }
         return itemsRef.current;
       }
     },
@@ -197,6 +211,7 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
       if (!userRef.current) {
         setSchedulers([]);
         schedulersRef.current = [];
+        setSchedulerErrorStatus(null);
         setSchedulerLoading(false);
         schedulerLoadingRef.current = false;
         setSchedulerLoaded(false);
@@ -207,6 +222,7 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
           window.clearTimeout(schedulerRevealTimerRef.current);
           schedulerRevealTimerRef.current = null;
         }
+        setSchedulerErrorStatus(null);
         setSchedulerRevealing(false);
         setSchedulerLoading(true);
         schedulerLoadingRef.current = true;
@@ -216,6 +232,7 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
         if (seq !== schedulerLoadSeqRef.current) return;
         const nextList = Array.isArray(res.data) ? res.data : [];
         const wasLoading = schedulerLoadingRef.current;
+        setSchedulerErrorStatus(null);
         setSchedulers(nextList);
         schedulersRef.current = nextList;
         setSchedulerLoading(false);
@@ -226,11 +243,18 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
       } catch (err) {
         if (seq !== schedulerLoadSeqRef.current) return;
         const wasLoading = schedulerLoadingRef.current;
+        const status = err instanceof ApiError ? err.status : null;
+        const statusHeading = getHttpStatusHeading(status);
+        if (showLoading || schedulersRef.current.length === 0) {
+          setSchedulerErrorStatus(status);
+        }
         setSchedulerLoading(false);
         schedulerLoadingRef.current = false;
         setSchedulerLoaded(true);
         if (wasLoading) triggerSchedulerReveal();
-        showToast(err instanceof Error ? err.message : t('toast.schedulerListLoadError'));
+        if (!statusHeading || (!showLoading && schedulersRef.current.length > 0)) {
+          showToast(err instanceof Error ? err.message : t('toast.schedulerListLoadError'));
+        }
       }
     },
     [showToast, t, triggerSchedulerReveal]
@@ -306,6 +330,7 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
       schedulerLoadSeqRef.current += 1;
       setSchedulers([]);
       schedulersRef.current = [];
+      setSchedulerErrorStatus(null);
       setSchedulerLoading(false);
       schedulerLoadingRef.current = false;
       setSchedulerLoaded(false);
@@ -320,6 +345,7 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
       reportCacheRef.current.clear();
       setItems([]);
       itemsRef.current = [];
+      setSandboxErrorStatus(null);
       setSandboxLoaded(false);
       void loadList(true, true);
     }
@@ -631,9 +657,11 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
       sandboxLoading,
       sandboxLoaded,
       sandboxRevealing,
+      sandboxErrorStatus,
       schedulerLoading,
       schedulerLoaded,
       schedulerRevealing,
+      schedulerErrorStatus,
       pending,
       counts,
       litTrackerRef,
@@ -656,9 +684,11 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
       sandboxLoading,
       sandboxLoaded,
       sandboxRevealing,
+      sandboxErrorStatus,
       schedulerLoading,
       schedulerLoaded,
       schedulerRevealing,
+      schedulerErrorStatus,
       pending,
       counts,
       loadList,

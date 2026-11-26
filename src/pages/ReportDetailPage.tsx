@@ -19,7 +19,7 @@ import type {
   ReportSeverity,
   ReportTab,
 } from '../types';
-import { formatLocalDateTime, formatRepoName } from '../utils/format';
+import { formatLocalDateTime, formatRepoName, getHttpStatusHeading } from '../utils/format';
 import { filterReportPackages, filterReportVulnerabilities } from '../utils/report';
 
 const INITIAL_FILTERS: ReportFilterState = {
@@ -113,7 +113,7 @@ export function ReportDetailPage() {
         setRevealing(false);
         setError(message);
         setErrorStatus(status);
-        if (status !== 403 && status !== 404) {
+        if (!getHttpStatusHeading(status)) {
           showToast(message);
         }
       }
@@ -280,11 +280,11 @@ export function ReportDetailPage() {
     navigate('/reports');
   }, [navigate]);
 
-  if (!loading && (errorStatus === 403 || errorStatus === 404)) {
-    const statusText = errorStatus === 403 ? '403 Forbidden' : '404 Not Found';
+  const statusHeading = !loading ? getHttpStatusHeading(errorStatus) : null;
+  if (statusHeading) {
     return (
       <div className="cf-status-view cf-view" id="reportStatusView">
-        <h1 className="cf-hero-heading">{statusText}</h1>
+        <h1 className="cf-hero-heading">{statusHeading}</h1>
       </div>
     );
   }

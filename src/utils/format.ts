@@ -237,3 +237,24 @@ export function pickRecommendedFixes(
   }
   return [...byMajor.values()].slice(0, 2).map((v) => t('report.version.orAbove', { version: v }, locale));
 }
+
+const HTTP_STATUS_HEADINGS: Record<number, string> = {
+  403: '403 Forbidden',
+  404: '404 Not Found',
+  500: '500 Internal Server Error',
+  502: '502 Bad Gateway',
+  503: '503 Service Unavailable',
+  504: '504 Gateway Timeout',
+  520: '520 Unknown Error',
+  521: '521 Web Server Is Down',
+  522: '522 Connection Timed Out',
+  523: '523 Origin Is Unreachable',
+  524: '524 A Timeout Occurred',
+};
+
+export function getHttpStatusHeading(status: number | null | undefined): string | null {
+  if (typeof status !== 'number' || !Number.isInteger(status)) return null;
+  if (HTTP_STATUS_HEADINGS[status]) return HTTP_STATUS_HEADINGS[status];
+  if (status >= 500 && status <= 599) return `${status} Service Unavailable`;
+  return null;
+}

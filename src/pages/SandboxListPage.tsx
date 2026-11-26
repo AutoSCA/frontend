@@ -8,7 +8,7 @@ import { useAppData } from '../context/AppDataContext';
 import { useAuth } from '../context/AuthContext';
 import { useI18n } from '../context/I18nContext';
 import type { SandboxGroup } from '../types';
-import { compareSandboxItems, formatLocalDateTime, formatRepoName, parseStatus } from '../utils/format';
+import { compareSandboxItems, formatLocalDateTime, formatRepoName, getHttpStatusHeading, parseStatus } from '../utils/format';
 
 interface SandboxListPageProps {
   filter: SandboxGroup;
@@ -81,6 +81,7 @@ export function SandboxListPage({ filter }: SandboxListPageProps) {
     sandboxLoading,
     sandboxLoaded,
     sandboxRevealing,
+    sandboxErrorStatus,
     pending,
     loadList,
     downloadPdf,
@@ -104,6 +105,15 @@ export function SandboxListPage({ filter }: SandboxListPageProps) {
         .sort((a, b) => compareSandboxItems(a, b, filter)),
     [items, filter, locale]
   );
+
+  const statusHeading = !sandboxLoading ? getHttpStatusHeading(sandboxErrorStatus) : null;
+  if (statusHeading) {
+    return (
+      <div className="cf-status-view cf-view" id="listStatusView">
+        <h1 className="cf-hero-heading">{statusHeading}</h1>
+      </div>
+    );
+  }
 
   const revealCls = sandboxRevealing ? ' is-revealing' : '';
 
