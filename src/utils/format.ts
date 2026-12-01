@@ -239,8 +239,11 @@ export function pickRecommendedFixes(
 }
 
 const HTTP_STATUS_HEADINGS: Record<number, string> = {
+  400: '400 Bad Request',
+  401: '401 Unauthorized',
   403: '403 Forbidden',
   404: '404 Not Found',
+  429: '429 Too Many Requests',
   500: '500 Internal Server Error',
   502: '502 Bad Gateway',
   503: '503 Service Unavailable',
@@ -255,6 +258,7 @@ const HTTP_STATUS_HEADINGS: Record<number, string> = {
 export function getHttpStatusHeading(status: number | null | undefined): string | null {
   if (typeof status !== 'number' || !Number.isInteger(status)) return null;
   if (HTTP_STATUS_HEADINGS[status]) return HTTP_STATUS_HEADINGS[status];
+  if (status >= 400 && status <= 499) return `${status} Client Error`;
   if (status >= 500 && status <= 599) return `${status} Service Unavailable`;
   return null;
 }

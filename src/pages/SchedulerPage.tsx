@@ -67,7 +67,7 @@ export function SchedulerPage() {
   useLayoutEffect(() => {
     window.scrollTo({ top: 0 });
     if (user) {
-      void loadSchedulerList(true, true);
+      void loadSchedulerList(true);
     }
   }, [loadSchedulerList, user]);
 
@@ -159,7 +159,6 @@ export function SchedulerPage() {
                       <input
                         type="checkbox"
                         className="cf-switch-input"
-                        aria-label={t('scheduler.statusToggleAria')}
                         checked={isActive}
                         disabled={toggleLoading}
                         onChange={(e) => void toggleSchedulerStatus(uuid, e.target.checked)}

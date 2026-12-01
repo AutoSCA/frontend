@@ -11,7 +11,7 @@ export function SiteFooter({ className }: SiteFooterProps) {
   return (
     <footer
       className={`cf-home-footer${className ? ` ${className}` : ''}`}
-      aria-label={t('privacy.footerAria')}
+      data-nosnippet
     >
       <span>
         © 2026 <strong className="cf-home-footer-brand">AutoSCA.</strong> All rights reserved.

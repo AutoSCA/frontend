@@ -42,7 +42,13 @@ export function I18nProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     setActiveLocale(locale);
-    document.documentElement.lang = getLocaleBundle(locale).htmlLang;
+    const bundle = getLocaleBundle(locale);
+    document.documentElement.lang = bundle.htmlLang;
+    document.title = bundle.messages.meta.title;
+    const descMeta = document.querySelector('meta[name="description"]');
+    if (descMeta) {
+      descMeta.setAttribute('content', bundle.messages.meta.description);
+    }
   }, [locale]);
 
   const setLocale = useCallback((next: Locale) => {

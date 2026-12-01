@@ -381,7 +381,7 @@ export function ReportSummary({
         <div className="cf-rpt-block-title">{t('report.summary.severity')}</div>
         <div className="cf-rpt-chart-stage" onPointerLeave={() => setHoveredSev(null)}>
           <div className={`cf-rpt-donut-wrap${hoveredSev ? ' has-hover' : ''}`} id="reportDonutWrap">
-            <svg className="cf-rpt-donut-svg" viewBox="8 8 200 200" role="group" aria-label={t('report.summary.donutAria')}>
+            <svg className="cf-rpt-donut-svg" viewBox="8 8 200 200" role="group">
               {isSafeReport ? (
                 <circle
                   className="cf-rpt-donut-slice is-static"
@@ -518,7 +518,6 @@ export function ReportSummary({
               className="cf-rpt-venn-svg"
               viewBox={REPORT_VENN_GEOMETRY.viewBox}
               role="group"
-              aria-label={t('report.summary.vennAria')}
             >
               {REPORT_VENN_GEOMETRY.regions.map((region) => {
                 const count = venn.regions[region.key] ?? 0;
@@ -557,7 +556,6 @@ export function ReportSummary({
                     role={isEmpty ? undefined : 'button'}
                     tabIndex={isEmpty ? undefined : 0}
                     aria-disabled={isEmpty ? 'true' : undefined}
-                    aria-label={t('report.summary.vennRegionAria', { label: regionLabel, count })}
                     onPointerEnter={() => {
                       if (!isEmpty) setHoveredVenn(exactKey);
                     }}
@@ -646,7 +644,6 @@ export function ReportSummary({
               className={`cf-rpt-lang-vtrack${hoveredLang ? ' has-hover' : ''}`}
               id="reportLangBarWrap"
               role="group"
-              aria-label={t('report.summary.langBarAria')}
             >
               {langCountSum > 0 &&
                 languages.map((lang) => {

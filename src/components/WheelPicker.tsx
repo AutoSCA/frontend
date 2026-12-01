@@ -100,14 +100,14 @@ interface WheelPickerProps {
 const TIME_ITEMS = HOURS.map((h) => ({ value: h, label: formatScheduleTime(h) }));
 
 export function WheelPicker({ day, time, resetSignal, onDayChange, onTimeChange }: WheelPickerProps) {
-  const { messages, t } = useI18n();
+  const { messages } = useI18n();
   const dayItems = useMemo(
     () => messages.scheduler.days.map((label, idx) => ({ value: idx, label })),
     [messages.scheduler.days]
   );
 
   return (
-    <div className="cf-wheel-picker" aria-label={t('scheduler.wheelPickerAria')}>
+    <div className="cf-wheel-picker">
       <div className="cf-wheel-highlight" aria-hidden="true" />
       <WheelColumn
         id="wheelDayCol"

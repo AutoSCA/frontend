@@ -496,6 +496,20 @@
   color: var(--kumo-default);
 }
 
+.cf-sidebar-brand-icon {
+  width: 16px;
+  height: 16px;
+  flex-shrink: 0;
+  display: block;
+}
+
+.cf-sidebar-brand-wordmark {
+  width: 61px;
+  height: 11px;
+  flex-shrink: 0;
+  display: block;
+}
+
 .cf-sidebar-user-email {
   flex: 1;
   min-width: 0;
@@ -513,7 +527,8 @@
   gap: 0;
 }
 
-.cf-app-grid.collapsed .cf-sidebar-user-email {
+.cf-app-grid.collapsed .cf-sidebar-user-email,
+.cf-app-grid.collapsed .cf-sidebar-brand-wordmark {
   display: none;
 }
 

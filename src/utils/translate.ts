@@ -48,7 +48,7 @@ async function getEnKoTranslator(onDownloadProgress?: (pct: number) => void): Pr
 
   const api = getTranslatorApi();
   if (!api) {
-    throw new Error(getBuiltInTranslateUnsupportedReason() || t('translate.apiUnavailable'));
+    throw new Error(getBuiltInTranslateUnsupportedReason() || t('translate.unsupportedBrowser'));
   }
 
   const availability = await api.availability({

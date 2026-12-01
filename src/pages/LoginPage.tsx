@@ -132,7 +132,7 @@ export function LoginPage() {
       showToast(t('auth.toast.loginSuccess', { email: signedInUser.email }));
       navigate('/', { replace: true });
     } catch (err) {
-      if (err instanceof AuthApiError && (err.status === 400 || err.status === 401)) {
+      if (err instanceof AuthApiError && (err.status === 400 || err.status === 401 || err.status === 429)) {
         setValidationError('password', err.message);
       } else {
         showToast(err instanceof Error ? err.message : t('auth.toast.authFailed'));

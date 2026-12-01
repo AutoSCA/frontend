@@ -360,7 +360,6 @@ export function VulnDetailDrawer({ vuln, index, total, onClose, onStep }: VulnDe
               className="cf-modal-close cf-drawer-step-btn"
               id="vulnDrawerPrevBtn"
               title={t('report.drawer.prevVulnTitle')}
-              aria-label={t('report.drawer.prevVuln')}
               disabled={index <= 0}
               onClick={() => onStep(-1)}
             >
@@ -371,7 +370,6 @@ export function VulnDetailDrawer({ vuln, index, total, onClose, onStep }: VulnDe
               className="cf-modal-close cf-drawer-step-btn"
               id="vulnDrawerNextBtn"
               title={t('report.drawer.nextVulnTitle')}
-              aria-label={t('report.drawer.nextVuln')}
               disabled={index < 0 || index >= total - 1}
               onClick={() => onStep(1)}
             >
@@ -393,11 +391,6 @@ export function VulnDetailDrawer({ vuln, index, total, onClose, onStep }: VulnDe
                     : autoTranslate
                       ? t('report.drawer.translate.autoOnTitle')
                       : t('report.drawer.translate.autoOffTitle')
-                }
-                aria-label={
-                  autoTranslate
-                    ? t('report.drawer.translate.turnOffAria')
-                    : t('report.drawer.translate.turnOnAria')
                 }
                 aria-pressed={autoTranslate}
                 aria-busy={translating || undefined}

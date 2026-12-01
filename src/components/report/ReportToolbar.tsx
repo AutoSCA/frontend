@@ -36,7 +36,7 @@ export function ReportToolbar({
             {t('report.toolbar.vulns')} <span className="cf-skel cf-skel-text" style={{ width: 34, height: 13 }} />
           </div>
         </div>
-        <div className="cf-rpt-seg-tabs is-loading" role="tablist" aria-label={t('report.toolbar.viewToggleAria')}>
+        <div className="cf-rpt-seg-tabs is-loading" role="tablist">
           <button type="button" className="cf-rpt-seg-tab is-active" disabled>
             {t('report.toolbar.tabVulns')}
           </button>
@@ -138,7 +138,7 @@ export function ReportToolbar({
         )}
       </div>
 
-      <div className="cf-rpt-seg-tabs" role="tablist" aria-label={t('report.toolbar.viewToggleAria')}>
+      <div className="cf-rpt-seg-tabs" role="tablist">
         <button
           type="button"
           className={`cf-rpt-seg-tab${!isPkgTab ? ' is-active' : ''}`}

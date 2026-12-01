@@ -62,8 +62,8 @@ interface AppDataContextValue {
   pending: Set<string>;
   counts: { running: number; completed: number; failed: number };
   litTrackerRef: MutableRefObject<LitStepTracker>;
-  loadList: (silent?: boolean, showLoading?: boolean) => Promise<SandboxItem[]>;
-  loadSchedulerList: (silent?: boolean, showLoading?: boolean) => Promise<void>;
+  loadList: (showLoading?: boolean) => Promise<SandboxItem[]>;
+  loadSchedulerList: (showLoading?: boolean) => Promise<void>;
   createSandboxFromUrl: (rawUrl: string) => Promise<boolean>;
   downloadPdf: (uuid: string) => Promise<void>;
   retrySandbox: (uuid: string) => Promise<void>;
@@ -158,7 +158,7 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const loadList = useCallback(
-    async (silent = false, showLoading = false): Promise<SandboxItem[]> => {
+    async (showLoading = false): Promise<SandboxItem[]> => {
       const seq = ++sandboxLoadSeqRef.current;
       if (showLoading) {
         if (sandboxRevealTimerRef.current !== null) {
@@ -182,12 +182,11 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
         sandboxLoadingRef.current = false;
         setSandboxLoaded(true);
         if (wasLoading) triggerSandboxReveal();
-        if (!silent) showToast(t('toast.listRefreshed', { count: nextItems.length }));
         return nextItems;
       } catch (err) {
         if (seq !== sandboxLoadSeqRef.current) return itemsRef.current;
         const wasLoading = sandboxLoadingRef.current;
-        const status = err instanceof ApiError ? err.status : null;
+        const status = err instanceof ApiError ? err.status : 503;
         const statusHeading = getHttpStatusHeading(status);
         if (showLoading || itemsRef.current.length === 0) {
           setSandboxErrorStatus(status);
@@ -197,7 +196,7 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
         setSandboxLoaded(true);
         if (wasLoading) triggerSandboxReveal();
         if (!statusHeading || (!showLoading && itemsRef.current.length > 0)) {
-          showToast(err instanceof Error ? err.message : t('toast.listLoadError'));
+          showToast(err instanceof ApiError ? err.message : t('toast.requestError'));
         }
         return itemsRef.current;
       }
@@ -206,7 +205,7 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
   );
 
   const loadSchedulerList = useCallback(
-    async (silent = false, showLoading = false) => {
+    async (showLoading = false) => {
       const seq = ++schedulerLoadSeqRef.current;
       if (!userRef.current) {
         setSchedulers([]);
@@ -239,11 +238,10 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
         schedulerLoadingRef.current = false;
         setSchedulerLoaded(true);
         if (wasLoading) triggerSchedulerReveal();
-        if (!silent) showToast(t('toast.schedulerListRefreshed', { count: nextList.length }));
       } catch (err) {
         if (seq !== schedulerLoadSeqRef.current) return;
         const wasLoading = schedulerLoadingRef.current;
-        const status = err instanceof ApiError ? err.status : null;
+        const status = err instanceof ApiError ? err.status : 503;
         const statusHeading = getHttpStatusHeading(status);
         if (showLoading || schedulersRef.current.length === 0) {
           setSchedulerErrorStatus(status);
@@ -253,7 +251,7 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
         setSchedulerLoaded(true);
         if (wasLoading) triggerSchedulerReveal();
         if (!statusHeading || (!showLoading && schedulersRef.current.length > 0)) {
-          showToast(err instanceof Error ? err.message : t('toast.schedulerListLoadError'));
+          showToast(err instanceof ApiError ? err.message : t('toast.requestError'));
         }
       }
     },
@@ -302,7 +300,7 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
       const hasNewRunning = activeList.some((s) => !existingUuids.has(s.sandbox_uuid));
 
       if (finishedCandidates.length > 0 || hasNewRunning) {
-        const latest = await loadList(true, false);
+        const latest = await loadList(false);
         if ((userRef.current?.email ?? '__guest__') !== authKeyAtStart) return;
         const latestMap = new Map(latest.map((i) => [i.sandbox_uuid, i]));
         finishedCandidates.forEach((prevItem) => {
@@ -347,13 +345,13 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
       itemsRef.current = [];
       setSandboxErrorStatus(null);
       setSandboxLoaded(false);
-      void loadList(true, true);
+      void loadList(true);
     }
   }, [authKey, loadList, user]);
 
   // 초기 목록 조회 + 500ms 실행 중 상태 폴링 + 매 정시+10초 예약 실행 자동 확인
   useEffect(() => {
-    void loadList(true, false);
+    void loadList(false);
 
     let cancelled = false;
     let pollTimer: number | null = null;
@@ -379,7 +377,7 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
         if (lastRefreshedHour !== hourKey) {
           lastRefreshedHour = hourKey;
           const prevUuids = new Set(itemsRef.current.map((i) => i.sandbox_uuid));
-          const latest = await loadList(true, false);
+          const latest = await loadList(false);
           const addedRunning = latest.filter(
             (i) => !prevUuids.has(i.sandbox_uuid) && parseStatus(i.sandbox_status).group === 'running'
           );
@@ -409,7 +407,7 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
         showToast(t('toast.scanCreated', { url: rawUrl.trim() }));
         return true;
       } catch (err) {
-        showToast(err instanceof Error ? err.message : t('toast.scanCreateError'));
+        showToast(err instanceof ApiError ? err.message : t('toast.requestError'));
         return false;
       }
     },
@@ -418,10 +416,7 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
 
   const downloadPdf = useCallback(
     async (uuid: string) => {
-      if (!userRef.current) {
-        showToast(t('toast.pdfLoginRequired'));
-        return;
-      }
+      if (!userRef.current) return;
       const key = `pdf:${uuid}`;
       if (pendingRef.current.has(key)) return;
       setPendingKey(key, true);
@@ -436,7 +431,7 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
           a.remove();
         }
       } catch (err) {
-        showToast(err instanceof Error ? err.message : t('toast.pdfDownloadError'));
+        showToast(err instanceof ApiError ? err.message : t('toast.requestError'));
       } finally {
         setPendingKey(key, false);
       }
@@ -462,9 +457,9 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
           return next;
         });
         showToast(t('toast.scanRetried', { url: target.github_url }));
-        await loadList(true, false);
+        await loadList(false);
       } catch (err) {
-        showToast(err instanceof Error ? err.message : t('toast.scanRetryError'));
+        showToast(err instanceof ApiError ? err.message : t('toast.requestError'));
       } finally {
         setPendingKey(key, false);
       }
@@ -493,7 +488,7 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
           : t('toast.reportDeleted', { url: removedUrl });
         showToast(message.trim());
       } catch (err) {
-        showToast(err instanceof Error ? err.message : t('toast.deleteError'));
+        showToast(err instanceof ApiError ? err.message : t('toast.requestError'));
       } finally {
         setPendingKey(key, false);
       }
@@ -529,10 +524,10 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
           });
           showToast(t('toast.schedulerCreated', { url: normalizeGithubUrl(githubUrl) }));
         }
-        await loadSchedulerList(true, false);
+        await loadSchedulerList(false);
         return true;
       } catch (err) {
-        showToast(err instanceof Error ? err.message : t('toast.schedulerSaveError'));
+        showToast(err instanceof ApiError ? err.message : t('toast.requestError'));
         return false;
       }
     },
@@ -570,7 +565,7 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
           schedulersRef.current = next;
           return next;
         });
-        showToast(err instanceof Error ? err.message : t('toast.schedulerToggleError'));
+        showToast(err instanceof ApiError ? err.message : t('toast.requestError'));
       } finally {
         setPendingKey(key, false);
       }
@@ -589,9 +584,9 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
       try {
         await apiPostSandbox(target.github_url, Boolean(userRef.current));
         showToast(t('toast.scanCreated', { url: target.github_url }));
-        await loadList(true, false);
+        await loadList(false);
       } catch (err) {
-        showToast(err instanceof Error ? err.message : t('toast.schedulerRunNowError'));
+        showToast(err instanceof ApiError ? err.message : t('toast.requestError'));
       } finally {
         setPendingKey(key, false);
       }
@@ -614,7 +609,7 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
         });
         showToast(t('toast.schedulerDeleted', { url: removed?.github_url || '' }).trim());
       } catch (err) {
-        showToast(err instanceof Error ? err.message : t('toast.schedulerDeleteError'));
+        showToast(err instanceof ApiError ? err.message : t('toast.requestError'));
       } finally {
         setPendingKey(key, false);
       }

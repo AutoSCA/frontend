@@ -107,8 +107,6 @@ interface ReportTableProps {
   onLoadMore: () => void;
   onSelectVuln: (vulnKey: string) => void;
   onSelectPackage: (pkg: PackageFilter) => void;
-  onReload: () => void;
-  onBackToList: () => void;
 }
 
 export const ReportTable = memo(forwardRef<ReportTableHandle, ReportTableProps>(function ReportTable(
@@ -126,8 +124,6 @@ export const ReportTable = memo(forwardRef<ReportTableHandle, ReportTableProps>(
     onLoadMore,
     onSelectVuln,
     onSelectPackage,
-    onReload,
-    onBackToList,
   },
   ref
 ) {
@@ -551,25 +547,7 @@ export const ReportTable = memo(forwardRef<ReportTableHandle, ReportTableProps>(
   }
 
   if (error || !report) {
-    return (
-      <div ref={listRef} className="cf-sandbox-list cf-report-list" id="reportListContainer">
-        <div className="cf-empty-box cf-report-error-inline">
-          <div>{error || t('report.loadFailed')}</div>
-          <div className="cf-report-error-actions">
-            <button
-              type="button"
-              className="cf-kumo-btn cf-kumo-btn-sm cf-kumo-btn-primary"
-              onClick={onReload}
-            >
-              {t('report.reload')}
-            </button>
-            <button type="button" className="cf-kumo-btn cf-kumo-btn-sm" onClick={onBackToList}>
-              {t('report.backToList')}
-            </button>
-          </div>
-        </div>
-      </div>
-    );
+    return null;
   }
 
   const isPkgTab = tab === 'packages';
@@ -578,7 +556,6 @@ export const ReportTable = memo(forwardRef<ReportTableHandle, ReportTableProps>(
       className="cf-vt-resizer"
       role="separator"
       aria-orientation="vertical"
-      title={t('report.table.resizerTitle')}
       onPointerDown={(e) => handleResizerPointerDown(e, isPkgTab, colIdx)}
       onDoubleClick={() => handleResizerDoubleClick(isPkgTab, colIdx)}
     />
@@ -668,7 +645,6 @@ export const ReportTable = memo(forwardRef<ReportTableHandle, ReportTableProps>(
                     className="cf-vuln-tr is-pkg is-clickable"
                     role="button"
                     tabIndex={0}
-                    aria-label={t('report.table.pkgRowAria', { pkg: pkgLabel })}
                     onClick={() => {
                       if (hasTextSelection()) return;
                       onSelectPackage({ key: pkg.key, label: pkgLabel });
@@ -738,7 +714,6 @@ export const ReportTable = memo(forwardRef<ReportTableHandle, ReportTableProps>(
                     data-vuln-key={vuln._key}
                     role="button"
                     tabIndex={0}
-                    aria-label={t('report.table.vulnRowAria', { id: vuln.id, pkg: vuln.package.name })}
                     onClick={() => {
                       if (hasTextSelection()) return;
                       onSelectVuln(vuln._key);

@@ -42,6 +42,17 @@ async function parseJsonSafe<T = unknown>(res: Response): Promise<ApiEnvelope<T>
   }
 }
 
+function createApiError(
+  status: number,
+  fallbackKey: Parameters<typeof t>[0],
+  isAuthenticated = false
+): ApiError {
+  if (isAuthenticated && status === 401) {
+    return new ApiError(t('auth.toast.sessionExpired'), status);
+  }
+  return new ApiError(t(fallbackKey, { status }), status);
+}
+
 export async function apiPostSandbox(githubUrl: string, isAuthenticated = false): Promise<ApiEnvelope> {
   const normalizedUrl = normalizeGithubUrl(githubUrl);
   const body: Record<string, string> = { github_url: normalizedUrl };
@@ -57,7 +68,7 @@ export async function apiPostSandbox(githubUrl: string, isAuthenticated = false)
   });
   const data = await parseJsonSafe(res);
   if (!res.ok || !data.result) {
-    throw new ApiError(String(data.data || data.error || t('api.postSandboxFailed', { status: res.status })), res.status);
+    throw createApiError(res.status, 'api.postSandboxFailed', isAuthenticated);
   }
   return data;
 }
@@ -73,7 +84,7 @@ export async function apiGetSandboxList(isAuthenticated = false): Promise<ApiEnv
   });
   const data = await parseJsonSafe<SandboxItem[]>(res);
   if (!res.ok || !data.result) {
-    throw new ApiError(String(data.data || data.error || t('api.getListFailed', { status: res.status })), res.status);
+    throw createApiError(res.status, 'api.getListFailed', isAuthenticated);
   }
   return data;
 }
@@ -97,7 +108,7 @@ export async function apiGetSandboxStatus(
   });
   const data = await parseJsonSafe<RunningSandboxStatusItem[]>(res);
   if (!res.ok || !data.result) {
-    throw new ApiError(String(data.data || data.error || t('api.getStatusFailed', { status: res.status })), res.status);
+    throw new ApiError('', res.status);
   }
   return data;
 }
@@ -111,7 +122,7 @@ export async function apiGetReportPdf(sandboxUuid: string): Promise<ApiEnvelope>
   });
   const data = await parseJsonSafe(res);
   if (!res.ok || !data.result) {
-    throw new ApiError(String(data.data || data.error || t('api.getPdfFailed', { status: res.status })), res.status);
+    throw createApiError(res.status, 'api.getPdfFailed', true);
   }
   return data;
 }
@@ -133,7 +144,7 @@ export async function apiGetReport(
   });
   const data = await parseJsonSafe<Record<string, unknown>>(res);
   if (!res.ok || !data.result) {
-    throw new ApiError(String(data.data || data.error || t('api.getReportFailed', { status: res.status })), res.status);
+    throw new ApiError('', res.status);
   }
   return data;
 }
@@ -154,7 +165,7 @@ export async function apiDeleteSandbox(
   });
   const data = await parseJsonSafe(res);
   if (!res.ok || !data.result) {
-    throw new ApiError(String(data.data || data.error || t('api.deleteSandboxFailed', { status: res.status })), res.status);
+    throw createApiError(res.status, 'api.deleteSandboxFailed', isAuthenticated);
   }
   return data;
 }
@@ -177,7 +188,7 @@ export async function apiPostScheduler(params: {
   });
   const data = await parseJsonSafe(res);
   if (!res.ok || !data.result) {
-    throw new ApiError(String(data.data || data.error || t('api.postSchedulerFailed', { status: res.status })), res.status);
+    throw createApiError(res.status, 'api.postSchedulerFailed', true);
   }
   return data;
 }
@@ -190,7 +201,7 @@ export async function apiGetSchedulerList(): Promise<ApiEnvelope<SchedulerItem[]
   });
   const data = await parseJsonSafe<SchedulerItem[]>(res);
   if (!res.ok || !data.result) {
-    throw new ApiError(String(data.data || data.error || t('api.getSchedulerListFailed', { status: res.status })), res.status);
+    throw createApiError(res.status, 'api.getSchedulerListFailed', true);
   }
   return data;
 }
@@ -218,7 +229,7 @@ export async function apiPatchScheduler(
   });
   const data = await parseJsonSafe(res);
   if (!res.ok || !data.result) {
-    throw new ApiError(String(data.data || data.error || t('api.patchSchedulerFailed', { status: res.status })), res.status);
+    throw createApiError(res.status, 'api.patchSchedulerFailed', true);
   }
   return data;
 }
@@ -231,7 +242,7 @@ export async function apiDeleteScheduler(schedulerUuid: string): Promise<ApiEnve
   });
   const data = await parseJsonSafe(res);
   if (!res.ok || !data.result) {
-    throw new ApiError(String(data.data || data.error || t('api.deleteSchedulerFailed', { status: res.status })), res.status);
+    throw createApiError(res.status, 'api.deleteSchedulerFailed', true);
   }
   return data;
 }

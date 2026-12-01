@@ -2,6 +2,7 @@ import { NavLink, useLocation } from 'react-router-dom';
 import { useAppData } from '../context/AppDataContext';
 import { useAuth } from '../context/AuthContext';
 import { useI18n } from '../context/I18nContext';
+import { BrandSymbol, BrandWordmark } from './BrandLogo';
 import { CountBadge } from './CountBadge';
 import {
   ClockNavIcon,
@@ -10,30 +11,33 @@ import {
   SearchIcon,
   SettingsIcon,
   SpinnerIcon,
-  UserIcon,
   WarningIcon,
 } from './Icons';
 
 interface SidebarProps {
+  collapsed: boolean;
   onToggleCollapse: () => void;
 }
 
-export function Sidebar({ onToggleCollapse }: SidebarProps) {
+export function Sidebar({ collapsed, onToggleCollapse }: SidebarProps) {
   const { counts, sandboxLoaded } = useAppData();
   const { user } = useAuth();
   const { t } = useI18n();
   const location = useLocation();
   const isReportsActive = location.pathname === '/reports' || location.pathname.startsWith('/reports/');
   const isSettingsActive = location.pathname === '/settings' || location.pathname.startsWith('/settings/');
+  const toggleMenuLabel = t(collapsed ? 'nav.expandMenu' : 'nav.collapseMenu');
 
   return (
-    <aside className="cf-sidebar" id="sidebar">
-      {user && (
-        <div className="cf-sidebar-user-header" title={user.email}>
-          <UserIcon className="cf-nav-icon" />
+    <aside className="cf-sidebar" id="sidebar" data-nosnippet>
+      <div className="cf-sidebar-user-header" title={user ? user.email : 'AutoSCA'}>
+        <BrandSymbol className="cf-sidebar-brand-icon" />
+        {user ? (
           <span className="cf-sidebar-user-email">{user.email}</span>
-        </div>
-      )}
+        ) : (
+          <BrandWordmark className="cf-sidebar-brand-wordmark" />
+        )}
+      </div>
 
       <div className="cf-sidebar-body">
         <ul className="cf-nav-list">
@@ -41,7 +45,7 @@ export function Sidebar({ onToggleCollapse }: SidebarProps) {
             <NavLink
               to="/"
               end
-              title={t('nav.home')}
+              title={collapsed ? t('nav.home') : undefined}
               className={({ isActive }) => `cf-nav-item${isActive ? ' active' : ''}`}
             >
               <SearchIcon className="cf-nav-icon" />
@@ -52,7 +56,7 @@ export function Sidebar({ onToggleCollapse }: SidebarProps) {
             <li>
               <NavLink
                 to="/scheduler"
-                title={t('nav.scheduler')}
+                title={collapsed ? t('nav.scheduler') : undefined}
                 className={({ isActive }) => `cf-nav-item${isActive ? ' active' : ''}`}
               >
                 <ClockNavIcon className="cf-nav-icon" />
@@ -68,7 +72,7 @@ export function Sidebar({ onToggleCollapse }: SidebarProps) {
           <li>
             <NavLink
               to="/running"
-              title={t('nav.running')}
+              title={collapsed ? t('nav.running') : undefined}
               className={({ isActive }) =>
                 `cf-nav-item${isActive ? ' active' : ''}${counts.running > 0 ? ' is-running' : ''}`
               }
@@ -81,7 +85,7 @@ export function Sidebar({ onToggleCollapse }: SidebarProps) {
           <li>
             <NavLink
               to="/reports"
-              title={t('nav.reports')}
+              title={collapsed ? t('nav.reports') : undefined}
               className={() => `cf-nav-item${isReportsActive ? ' active' : ''}`}
             >
               <ReportDocIcon className="cf-nav-icon" />
@@ -92,7 +96,7 @@ export function Sidebar({ onToggleCollapse }: SidebarProps) {
           <li>
             <NavLink
               to="/failed"
-              title={t('nav.failed')}
+              title={collapsed ? t('nav.failed') : undefined}
               className={({ isActive }) => `cf-nav-item${isActive ? ' active' : ''}`}
             >
               <WarningIcon className="cf-nav-icon" />
@@ -110,7 +114,7 @@ export function Sidebar({ onToggleCollapse }: SidebarProps) {
               <li>
                 <NavLink
                   to="/settings"
-                  title={t('nav.settings')}
+                  title={collapsed ? t('nav.settings') : undefined}
                   className={() => `cf-nav-item${isSettingsActive ? ' active' : ''}`}
                 >
                   <SettingsIcon className="cf-nav-icon" />
@@ -127,7 +131,8 @@ export function Sidebar({ onToggleCollapse }: SidebarProps) {
           type="button"
           className="cf-collapse-btn"
           id="sidebarCollapseBtn"
-          aria-label={t('nav.toggleSidebar')}
+          title={toggleMenuLabel}
+          aria-label={toggleMenuLabel}
           onClick={onToggleCollapse}
         >
           <CollapseSidebarIcon />

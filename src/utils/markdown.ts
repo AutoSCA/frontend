@@ -254,13 +254,12 @@ function renderCodeBlockHtml(codeLines: string[], rawLang: string): string {
 
   const langInfo = detectCodeLanguage(rawCode, rawLang);
   const highlighted = highlightCodeSyntax(rawCode, langInfo);
-  const copyTitle = escapeHtml(t('report.drawer.codeCopyTitle'));
   const copyLabel = escapeHtml(t('common.copy'));
   return `
     <div class="cf-md-codeblock" translate="no">
       <div class="cf-md-codehead">
         <span class="cf-md-codelang">${escapeHtml(langInfo.label)}</span>
-        <button type="button" class="cf-md-code-copy js-drawer-copy-code" title="${copyTitle}">${ICON_COPY_13}<span>${copyLabel}</span></button>
+        <button type="button" class="cf-md-code-copy js-drawer-copy-code">${ICON_COPY_13}<span>${copyLabel}</span></button>
       </div>
       <pre class="cf-md-pre"><code>${highlighted}</code></pre>
     </div>

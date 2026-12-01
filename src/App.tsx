@@ -76,7 +76,7 @@ function AppShell() {
 
   return (
     <div className={`cf-app-grid${collapsed ? ' collapsed' : ''}`} id="appGrid">
-      <Sidebar onToggleCollapse={() => setCollapsed((prev) => !prev)} />
+      <Sidebar collapsed={collapsed} onToggleCollapse={() => setCollapsed((prev) => !prev)} />
 
       <div className="cf-main-column" id="top">
         <Topbar />

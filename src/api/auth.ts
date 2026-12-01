@@ -55,6 +55,7 @@ interface AuthApiEnvelope {
   code?: string;
   data?: unknown;
   error?: string;
+  retry_after?: number;
   authenticated?: boolean;
   expires_in?: number;
   verification_token?: string;
@@ -89,14 +90,8 @@ async function parseAuthResponse(res: Response): Promise<AuthApiEnvelope | null>
   }
 }
 
-function extractApiError(data: AuthApiEnvelope | null, fallback: string): string {
-  if (data && typeof data.data === 'string' && data.data.trim()) {
-    return data.data.trim();
-  }
-  if (data && typeof data.error === 'string' && data.error.trim()) {
-    return data.error.trim();
-  }
-  return fallback;
+function getResponseCode(data: AuthApiEnvelope | null): string | undefined {
+  return typeof data?.code === 'string' && data.code.trim() ? data.code.trim() : undefined;
 }
 
 /**
@@ -116,10 +111,23 @@ export async function apiLogin(payload: LoginPayload): Promise<AuthUser> {
 
   const data = await parseAuthResponse(res);
   if (!res.ok || !data?.result) {
-    throw new AuthApiError(
-      extractApiError(data, t('api.postAuthLoginFailed', { status: res.status })),
-      res.status
-    );
+    const code = getResponseCode(data);
+    let message: string;
+    if (res.status === 429) {
+      if (code === 'LOGIN_LOCKED' && typeof data?.retry_after === 'number' && data.retry_after > 0) {
+        const minutes = Math.max(1, Math.ceil(data.retry_after / 60));
+        message = t('auth.errors.loginLocked', { minutes });
+      } else {
+        message = t('auth.errors.tooManyRequests');
+      }
+    } else if (res.status === 401) {
+      message = t('auth.errors.invalidCredentials');
+    } else if (res.status === 400) {
+      message = t('auth.errors.invalidInput');
+    } else {
+      message = t('api.postAuthLoginFailed', { status: res.status });
+    }
+    throw new AuthApiError(message, res.status, code);
   }
 
   const resolvedEmail =
@@ -170,8 +178,9 @@ export async function apiLogout(): Promise<void> {
   const data = await parseAuthResponse(res);
   if (!res.ok || !data?.result) {
     throw new AuthApiError(
-      extractApiError(data, t('api.postAuthLogoutFailed', { status: res.status })),
-      res.status
+      t('api.postAuthLogoutFailed', { status: res.status }),
+      res.status,
+      getResponseCode(data)
     );
   }
 }
@@ -194,10 +203,14 @@ export async function apiSendVerificationCode(
 
   const data = await parseAuthResponse(res);
   if (!res.ok || !data?.result) {
-    throw new AuthApiError(
-      extractApiError(data, t('api.postAuthSendCodeFailed', { status: res.status })),
-      res.status
-    );
+    const code = getResponseCode(data);
+    const message =
+      res.status === 400
+        ? t('auth.validation.emailInvalid')
+        : res.status === 429
+          ? t('auth.errors.tooManyRequests')
+          : t('api.postAuthSendCodeFailed', { status: res.status });
+    throw new AuthApiError(message, res.status, code);
   }
 
   const expiresInSec =
@@ -227,10 +240,14 @@ export async function apiVerifyEmailCode(
 
   const data = await parseAuthResponse(res);
   if (!res.ok || !data?.result || typeof data.verification_token !== 'string' || !data.verification_token) {
-    throw new AuthApiError(
-      extractApiError(data, t('api.postAuthVerifyCodeFailed', { status: res.status })),
-      res.status
-    );
+    const errCode = getResponseCode(data);
+    const message =
+      res.status === 429
+        ? t('auth.errors.verifyAttemptsExceeded')
+        : res.status === 400
+          ? t('auth.errors.invalidOrExpiredCode')
+          : t('api.postAuthVerifyCodeFailed', { status: res.status });
+    throw new AuthApiError(message, res.status, errCode);
   }
 
   return {
@@ -255,10 +272,16 @@ export async function apiSignUp(payload: SignUpPayload): Promise<AuthUser> {
 
   const data = await parseAuthResponse(res);
   if (!res.ok || !data?.result) {
-    throw new AuthApiError(
-      extractApiError(data, t('api.postAuthSignupFailed', { status: res.status })),
-      res.status
-    );
+    const code = getResponseCode(data);
+    const message =
+      res.status === 401
+        ? t('auth.errors.verificationExpired')
+        : res.status === 409
+          ? t('auth.errors.signupConflict')
+          : res.status === 400
+            ? t('auth.validation.passwordComplexity')
+            : t('api.postAuthSignupFailed', { status: res.status });
+    throw new AuthApiError(message, res.status, code);
   }
 
   const createdEmail =
@@ -289,11 +312,14 @@ export async function apiResetPassword(payload: ResetPasswordPayload): Promise<v
 
   const data = await parseAuthResponse(res);
   if (!res.ok || !data?.result) {
-    throw new AuthApiError(
-      extractApiError(data, t('api.postAuthResetPasswordFailed', { status: res.status })),
-      res.status,
-      typeof data?.code === 'string' ? data.code : undefined
-    );
+    const code = getResponseCode(data);
+    const message =
+      res.status === 401
+        ? t('auth.errors.verificationExpired')
+        : res.status === 400
+          ? t('auth.validation.passwordComplexity')
+          : t('api.postAuthResetPasswordFailed', { status: res.status });
+    throw new AuthApiError(message, res.status, code);
   }
 }
 
@@ -313,11 +339,22 @@ export async function apiChangePassword(payload: ChangePasswordPayload): Promise
 
   const data = await parseAuthResponse(res);
   if (!res.ok || !data?.result) {
-    throw new AuthApiError(
-      extractApiError(data, t('api.postAuthChangePasswordFailed', { status: res.status })),
-      res.status,
-      typeof data?.code === 'string' ? data.code : undefined
-    );
+    const code = getResponseCode(data);
+    const message =
+      res.status === 401 || code === 'UNAUTHORIZED'
+        ? t('auth.toast.sessionExpired')
+        : code === 'CURRENT_PASSWORD_REQUIRED'
+          ? t('settings.password.currentRequired')
+          : code === 'WEAK_PASSWORD'
+            ? t('auth.validation.passwordComplexity')
+            : code === 'SAME_PASSWORD'
+              ? t('settings.password.sameAsCurrent')
+              : res.status === 403 || code === 'INVALID_PASSWORD'
+                ? t('auth.errors.invalidCurrentPassword')
+                : res.status === 400
+                  ? t('auth.validation.passwordComplexity')
+                  : t('api.postAuthChangePasswordFailed', { status: res.status });
+    throw new AuthApiError(message, res.status, code);
   }
 }
 
@@ -336,10 +373,17 @@ export async function apiDeleteAccount(payload: DeleteAccountPayload): Promise<v
 
   const data = await parseAuthResponse(res);
   if (!res.ok || !data?.result) {
-    throw new AuthApiError(
-      extractApiError(data, t('api.postAuthDeleteAccountFailed', { status: res.status })),
-      res.status,
-      typeof data?.code === 'string' ? data.code : undefined
-    );
+    const code = getResponseCode(data);
+    const message =
+      res.status === 401 || code === 'UNAUTHORIZED'
+        ? t('auth.toast.sessionExpired')
+        : code === 'PASSWORD_REQUIRED'
+          ? t('auth.validation.passwordRequired')
+          : res.status === 403 || code === 'INVALID_PASSWORD'
+            ? t('auth.errors.invalidPassword')
+            : res.status === 400
+              ? t('auth.validation.passwordRequired')
+              : t('api.postAuthDeleteAccountFailed', { status: res.status });
+    throw new AuthApiError(message, res.status, code);
   }
 }

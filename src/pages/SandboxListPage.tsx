@@ -95,7 +95,7 @@ export function SandboxListPage({ filter }: SandboxListPageProps) {
 
   useLayoutEffect(() => {
     window.scrollTo({ top: 0 });
-    void loadList(true, true);
+    void loadList(true);
   }, [filter, loadList]);
 
   const filtered = useMemo(

@@ -1,0 +1,12 @@
+User-agent: *
+Allow: /
+Disallow: /login
+Disallow: /signup
+Disallow: /reset-password
+Disallow: /settings
+Disallow: /scheduler
+Disallow: /running
+Disallow: /reports
+Disallow: /failed
+
+Sitemap: https://autosca.cloud/sitemap.xml

@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256">
+  <title>AutoSCA</title>
+  <g transform="translate(-30.85 -35.97) scale(1.241)" fill="#4E6DFD" fill-rule="evenodd">
+    <path d="M 56.09 130.56 L 100.29 54 A 32 32 0 0 1 155.71 54 L 185.85 106.2 C 146 102 110 142 56.09 130.56 Z"/>
+    <path d="M 34.65 167.68 C 114 181 152 141 205.27 139.84 L 222.69 170 A 32 32 0 0 1 194.97 218 L 61.03 218 A 32 32 0 0 1 33.31 170 L 34.65 167.68 Z"/>
+  </g>
+</svg>

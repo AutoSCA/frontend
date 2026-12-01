@@ -11,7 +11,6 @@ import { REPORT_PAGE_SIZE } from '../constants/report';
 import { useAppData } from '../context/AppDataContext';
 import { useAuth } from '../context/AuthContext';
 import { useI18n } from '../context/I18nContext';
-import { useToast } from '../context/ToastContext';
 import type {
   NormalizedReport,
   PackageFilter,
@@ -40,14 +39,12 @@ export function ReportDetailPage() {
   const { user } = useAuth();
   const canDownloadPdf = Boolean(user);
   const authKey = user?.email ?? '__guest__';
-  const { showToast } = useToast();
   const { t } = useI18n();
 
   const [report, setReport] = useState<NormalizedReport | null>(() =>
     uuid ? (getCachedReport(uuid) ?? null) : null
   );
   const [loading, setLoading] = useState<boolean>(() => Boolean(uuid && !getCachedReport(uuid)));
-  const [error, setError] = useState<string | null>(null);
   const [errorStatus, setErrorStatus] = useState<number | null>(null);
   const [filters, setFilters] = useState<ReportFilterState>(INITIAL_FILTERS);
   const [visibleLimit, setVisibleLimit] = useState(REPORT_PAGE_SIZE);
@@ -76,7 +73,6 @@ export function ReportDetailPage() {
       if (!targetUuid) return;
       const seq = ++loadSeqRef.current;
 
-      setError(null);
       setErrorStatus(null);
       setFilters(INITIAL_FILTERS);
       setVisibleLimit(REPORT_PAGE_SIZE);
@@ -107,18 +103,13 @@ export function ReportDetailPage() {
         startRevealWindow();
       } catch (err) {
         if (seq !== loadSeqRef.current) return;
-        const status = err instanceof ApiError ? err.status : null;
-        const message = err instanceof Error ? err.message : t('report.loadError');
+        const status = err instanceof ApiError ? err.status : 503;
         setLoading(false);
         setRevealing(false);
-        setError(message);
         setErrorStatus(status);
-        if (!getHttpStatusHeading(status)) {
-          showToast(message);
-        }
       }
     },
-    [fetchReport, getCachedReport, showToast, startRevealWindow, t]
+    [fetchReport, getCachedReport, startRevealWindow]
   );
 
   useLayoutEffect(() => {
@@ -272,15 +263,9 @@ export function ReportDetailPage() {
     setSelectedVulnKey(key);
   }, []);
 
-  const handleReload = useCallback(() => {
-    void loadReport(uuid, true);
-  }, [loadReport, uuid]);
-
-  const handleBackToList = useCallback(() => {
-    navigate('/reports');
-  }, [navigate]);
-
-  const statusHeading = !loading ? getHttpStatusHeading(errorStatus) : null;
+  const statusHeading = !loading
+    ? getHttpStatusHeading(errorStatus ?? (!report ? 503 : null))
+    : null;
   if (statusHeading) {
     return (
       <div className="cf-status-view cf-view" id="reportStatusView">
@@ -352,7 +337,7 @@ export function ReportDetailPage() {
             {canDownloadPdf &&
               (loading && !sourceUrl ? (
                 <span className="cf-skel cf-skel-header-btn" aria-hidden="true" />
-              ) : !error && uuid ? (
+              ) : uuid ? (
                 <button
                   type="button"
                   className={`cf-kumo-btn cf-kumo-btn-sm cf-kumo-btn-icon${pdfLoading ? ' is-loading' : ''}`}
@@ -372,7 +357,7 @@ export function ReportDetailPage() {
           <ReportSummary
             report={report}
             loading={loading}
-            error={error}
+            error={null}
             activeSeverity={filters.severity}
             activeTool={filters.tool}
             activeLanguage={filters.language}
@@ -385,7 +370,7 @@ export function ReportDetailPage() {
           <ReportToolbar
             report={report}
             loading={loading}
-            error={error}
+            error={null}
             filters={filters}
             filteredCount={filteredCount}
             revealing={revealing}
@@ -397,7 +382,7 @@ export function ReportDetailPage() {
             ref={tableRef}
             report={report}
             loading={loading}
-            error={error}
+            error={null}
             tab={filters.tab}
             vulnerabilities={filteredVulnerabilities}
             packages={filteredPackages}
@@ -408,8 +393,6 @@ export function ReportDetailPage() {
             onLoadMore={handleLoadMore}
             onSelectVuln={handleSelectVuln}
             onSelectPackage={handleSelectPackage}
-            onReload={handleReload}
-            onBackToList={handleBackToList}
           />
         </div>
       </section>
