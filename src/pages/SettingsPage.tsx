@@ -350,6 +350,7 @@ export function SettingsPage() {
                 role="dialog"
                 aria-modal="true"
                 aria-labelledby="changePasswordModalTitle"
+                aria-describedby="changePasswordModalDesc"
                 onSubmit={(e) => void handlePasswordSubmit(e)}
                 noValidate
               >
@@ -360,6 +361,10 @@ export function SettingsPage() {
                 </div>
 
                 <div className="cf-confirm-body">
+                  <p className="cf-confirm-desc" id="changePasswordModalDesc">
+                    {t('settings.password.modalDesc', { email: user.email })}
+                  </p>
+
                   <div className="cf-settings-modal-fields">
                     <div className="cf-auth-field">
                       <div className="cf-auth-pw-wrap">

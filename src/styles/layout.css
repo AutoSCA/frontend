@@ -1,18 +1,11 @@
 /* =========================================================
-   Main Grid Layout (Fixed Sidebar & Topbar; Content Area Scrolls Horizontally)
+   Main Layout (Fixed Sidebar & Topbar; Content Area Scrolls Horizontally)
    ========================================================= */
 .cf-app-grid {
-  display: grid;
-  grid-template-columns: var(--sidebar-width) minmax(180px, 1fr);
+  display: flex;
   width: 100%;
   height: 100vh;
-  overflow-x: auto;
-  overflow-y: hidden;
-  transition: grid-template-columns 0.25s cubic-bezier(0.77, 0, 0.175, 1);
-}
-
-.cf-app-grid.collapsed {
-  grid-template-columns: var(--sidebar-width-collapsed) minmax(180px, 1fr);
+  overflow: hidden;
 }
 
 /* =========================================================
@@ -20,6 +13,8 @@
    ========================================================= */
 .cf-sidebar {
   position: relative;
+  width: var(--sidebar-width);
+  flex-shrink: 0;
   height: 100%;
   min-height: 0;
   background-color: var(--kumo-canvas);
@@ -28,6 +23,11 @@
   flex-direction: column;
   overflow: hidden;
   z-index: 40;
+  transition: width 0.25s cubic-bezier(0.77, 0, 0.175, 1);
+}
+
+.cf-app-grid.collapsed .cf-sidebar {
+  width: var(--sidebar-width-collapsed);
 }
 
 /* Sidebar Scroll Viewport */
@@ -85,7 +85,8 @@
 }
 
 /* 진단 중 스피너 이스터에그: 실제 진단 중인 항목(running > 0)이 있을 때 대표 파란색으로 한 줄씩 부드럽게 생겼다가 사라짐 */
-.cf-nav-item.is-running .cf-spinner-icon {
+.cf-nav-item.is-running .cf-spinner-icon,
+.cf-nav-item.is-running .cf-ai-nav-icon {
   color: var(--accent-blue);
   opacity: 1;
 }
@@ -169,6 +170,20 @@
   border-bottom: 1px solid var(--kumo-line);
 }
 
+.cf-nav-section-title {
+  margin: 8px 0 5px;
+  padding: 0 12px;
+  font-size: 10.5px;
+  font-weight: 500;
+  line-height: 1.35;
+  letter-spacing: 0.02em;
+  color: var(--kumo-placeholder);
+  user-select: none;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
 /* Sidebar Footer */
 .cf-sidebar-footer {
   height: 48px;
@@ -220,6 +235,10 @@
   margin: 12px 4px;
 }
 
+.cf-app-grid.collapsed .cf-nav-section-title {
+  display: none;
+}
+
 .cf-app-grid.collapsed .cf-sidebar-footer {
   padding: 0;
   justify-content: center;
@@ -229,6 +248,7 @@
    Right Main Column & Top Header (58px)
    ========================================================= */
 .cf-main-column {
+  flex: 1;
   min-width: 0;
   height: 100%;
   min-height: 0;
@@ -338,6 +358,7 @@
   flex-direction: column;
   overflow-x: auto;
   overflow-y: hidden;
+  overscroll-behavior-x: contain;
 }
 
 .cf-home-stack {
@@ -369,7 +390,7 @@
   position: relative;
   z-index: 1;
   width: 100%;
-  min-width: 560px;
+  min-width: 360px;
   flex: 1;
   min-height: 100%;
   display: flex;
@@ -379,7 +400,7 @@
 .cf-page-body.is-home .cf-home-stack {
   width: 100%;
   max-width: 1064px;
-  padding: 24px 32px 6vh;
+  padding: 24px clamp(16px, 4vw, 32px) 6vh;
   margin: auto;
   flex-shrink: 0;
 }
@@ -422,12 +443,17 @@
 
 .cf-list-stack {
   width: 100%;
-  min-width: 1020px;
+  min-width: 540px;
   flex: 1;
   min-height: 0;
-  padding: 56px;
+  padding: clamp(16px, 4vw, 56px);
   display: flex;
   flex-direction: column;
+}
+
+#reportView,
+#aiReportView {
+  min-width: 1020px;
 }
 
 /* HTTP 상태 안내 화면 (홈 히어로 문구와 동일한 중앙 배치·타이포) */
@@ -684,6 +710,90 @@
   background-color: var(--accent-red-tint);
 }
 
+/* AI 검증 버튼: 평상시는 기본 버튼과 동일, 호버 시 #4E6DFD */
+.cf-btn-ai {
+  transition: background-color 0.15s, border-color 0.15s, color 0.15s;
+}
+
+.cf-btn-ai:hover:not(:disabled),
+.cf-btn-ai.is-verifying {
+  color: var(--accent-blue);
+  border-color: var(--accent-blue);
+  background-color: var(--accent-blue-tint);
+}
+
+.cf-btn-ai.is-verifying {
+  cursor: progress;
+}
+
+.cf-btn-ai.is-verifying .cf-btn-icon {
+  opacity: 1;
+}
+
+.cf-sparkle-svg {
+  overflow: visible;
+}
+
+.cf-sparkle-star {
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
+.cf-btn-ai:hover:not(:disabled) .cf-sparkle-star,
+.cf-btn-ai.is-verifying .cf-sparkle-star,
+.cf-nav-item.is-running .cf-sparkle-star {
+  animation: cfSparkleTwinkle 1.35s ease-in-out infinite;
+}
+
+.cf-btn-ai:hover:not(:disabled) .cf-sparkle-star--1,
+.cf-btn-ai.is-verifying .cf-sparkle-star--1,
+.cf-nav-item.is-running .cf-sparkle-star--1 {
+  animation-delay: 0s;
+}
+
+.cf-btn-ai:hover:not(:disabled) .cf-sparkle-star--2,
+.cf-btn-ai.is-verifying .cf-sparkle-star--2,
+.cf-nav-item.is-running .cf-sparkle-star--2 {
+  animation-delay: 0.22s;
+}
+
+.cf-btn-ai:hover:not(:disabled) .cf-sparkle-star--3,
+.cf-btn-ai.is-verifying .cf-sparkle-star--3,
+.cf-nav-item.is-running .cf-sparkle-star--3 {
+  animation-delay: 0.44s;
+}
+
+@keyframes cfSparkleTwinkle {
+  0%,
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+
+  22% {
+    opacity: 0.22;
+    transform: scale(0.68);
+  }
+
+  46% {
+    opacity: 1;
+    transform: scale(1.16);
+  }
+
+  68% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+.cf-row-action-sep {
+  width: 1px;
+  height: 16px;
+  margin: 0 4px;
+  background-color: var(--kumo-line);
+  flex-shrink: 0;
+}
+
 /* 버튼 로딩 상태: 아이콘 자리에 스피너 표시 */
 .cf-kumo-btn.is-loading,
 .cf-kumo-btn.is-loading:disabled {
@@ -804,6 +914,18 @@
   color: var(--kumo-default);
 }
 
+.cf-section-crumb {
+  color: var(--kumo-subtle);
+  user-select: none;
+}
+
+.cf-section-crumb-sep {
+  display: inline-flex;
+  align-items: center;
+  color: var(--kumo-placeholder);
+  flex-shrink: 0;
+}
+
 .cf-subtle-meta {
   font-size: 12.5px;
   color: var(--kumo-subtle);
@@ -849,7 +971,7 @@
   background-color: var(--kumo-illustration-bg);
   border: 1px solid var(--kumo-line);
   display: grid;
-  grid-template-columns: 1.4fr 1.2fr auto;
+  grid-template-columns: minmax(0, 1.4fr) minmax(0, 1.2fr) auto;
   align-items: center;
   gap: 16px;
 }
@@ -861,7 +983,7 @@
 
 /* 진단 중 항목: 우측 빈 버튼 열 제거 (기본 카드 테두리/배경 유지) */
 .cf-sandbox-row.cf-sandbox-row--running {
-  grid-template-columns: 1.25fr 1.35fr;
+  grid-template-columns: minmax(0, 1.25fr) minmax(0, 1.35fr);
 }
 
 .cf-sandbox-row.cf-sandbox-row--clickable {
@@ -949,6 +1071,10 @@
   transition: transform 0.26s cubic-bezier(0.22, 1, 0.36, 1),
     opacity 0.22s ease,
     filter 0.22s ease;
+}
+
+.cf-status-text-item.is-enter,
+.cf-status-text-item.is-leave {
   will-change: transform, opacity, filter;
 }
 
@@ -967,12 +1093,10 @@
 /* 진행 중 텍스트 은은한 은빛 라이트 스윕 쉬머 (background-size 300% 기준 정확히 1주기 = 150% 이동으로 끊김 0) */
 .cf-status-shimmer {
   font-weight: 500;
-  background: linear-gradient(
-    105deg,
-    var(--shimmer-base) 38%,
-    var(--shimmer-peak) 50%,
-    var(--shimmer-base) 62%
-  );
+  background: linear-gradient(105deg,
+      var(--shimmer-base) 38%,
+      var(--shimmer-peak) 50%,
+      var(--shimmer-base) 62%);
   background-size: 300% 100%;
   background-repeat: repeat-x;
   -webkit-background-clip: text;
@@ -985,64 +1109,40 @@
   0% {
     background-position: 150% 0;
   }
+
   100% {
     background-position: 0% 0;
   }
 }
 
-.cf-step-track {
-  display: grid;
-  grid-template-columns: repeat(7, 1fr);
-  gap: 4px;
+.cf-step-counter {
+  flex-shrink: 0;
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  line-height: 20px;
+  color: var(--kumo-subtle);
+  font-variant-numeric: tabular-nums;
 }
 
-.cf-step-bar {
+.cf-step-track {
   position: relative;
-  height: 6px;
+  width: 100%;
+  height: 5px;
   border-radius: 99px;
   background-color: var(--step-empty);
   overflow: hidden;
-  transition: transform 0.18s cubic-bezier(0.22, 1, 0.36, 1), background-color 0.25s ease;
 }
 
-.cf-step-bar:hover {
-  transform: scaleY(1.45);
-}
-
-/* 진단 중 / 완료 상태바 */
-.cf-step-bar.done,
-.cf-step-bar.all-done,
-.cf-step-bar.current {
+.cf-step-fill {
+  position: absolute;
+  inset: 0 auto 0 0;
+  border-radius: 99px;
   background-color: var(--accent-blue);
+  transition: width 0.4s cubic-bezier(0.22, 1, 0.36, 1), background-color 0.25s ease;
 }
 
-/* 새로 불이 들어온 칸: 부드러운 점등 */
-.cf-step-bar.lighting {
-  animation: cfLightUp 0.75s cubic-bezier(0.22, 1, 0.36, 1) both;
-}
-
-@keyframes cfLightUp {
-  0% {
-    background-color: var(--step-empty);
-    box-shadow: 0 0 0 var(--accent-blue-glow-0);
-  }
-  55% {
-    background-color: var(--accent-blue);
-    box-shadow: 0 0 8px var(--accent-blue-glow);
-  }
-  100% {
-    background-color: var(--accent-blue);
-    box-shadow: 0 0 0 var(--accent-blue-glow-0);
-  }
-}
-
-/* 실패 항목 상태바: 실패 전 단계는 파란색, 실패한 단계는 레드 */
-.cf-step-bar.failed-done {
-  background-color: var(--accent-blue);
-}
-
-.cf-step-bar.failed {
-  background-color: var(--accent-red);
+.cf-step-track.is-failed .cf-step-fill {
+  background-color: var(--kumo-placeholder);
 }
 
 /* 진단 중 멘트 끝 점(.) 애니메이션: . -> .. -> ... 반복 (자리 폭 고정) */
@@ -1069,9 +1169,11 @@
   0% {
     opacity: 0;
   }
+
   33.333% {
     opacity: 1;
   }
+
   100% {
     opacity: 1;
   }
@@ -1081,23 +1183,33 @@
   0% {
     opacity: 0;
   }
+
   66.666% {
     opacity: 1;
   }
+
   100% {
     opacity: 1;
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
+
+  .cf-sidebar,
+  .cf-step-fill {
+    transition: none !important;
+  }
+
   .cf-status-shimmer,
-  .cf-step-bar.lighting {
+  .cf-sparkle-star {
     animation: none !important;
   }
+
   .cf-status-shimmer {
     background: none;
     color: var(--kumo-default);
   }
+
   .cf-status-text-item {
     transition: none !important;
   }
@@ -1111,6 +1223,8 @@
 }
 
 .cf-row-time {
+  min-width: 140px;
+  text-align: left;
   font-size: 12px;
   line-height: 1;
   color: var(--kumo-subtle);
@@ -1148,12 +1262,10 @@
   display: inline-block;
   flex-shrink: 0;
   border-radius: 6px;
-  background: linear-gradient(
-    90deg,
-    var(--kumo-recessed) 25%,
-    var(--kumo-line) 50%,
-    var(--kumo-recessed) 75%
-  );
+  background: linear-gradient(90deg,
+      var(--kumo-recessed) 25%,
+      var(--kumo-line) 50%,
+      var(--kumo-recessed) 75%);
   background-size: 200% 100%;
   animation: cfSkeletonShimmer 1.3s ease-in-out infinite;
 }
@@ -1173,7 +1285,14 @@
   height: 12px;
 }
 
+.cf-skel-step-count {
+  margin-left: auto;
+  width: 24px;
+  height: 12px;
+}
+
 .cf-skel-step {
+  width: 100%;
   height: 5px;
   border-radius: 99px;
 }
@@ -1194,13 +1313,14 @@
   0% {
     background-position: 200% 0;
   }
+
   100% {
     background-position: -200% 0;
   }
 }
 
 /* 스켈레톤 -> 실제 데이터 전환 시 부드러운 페이드인 */
-.cf-sandbox-row.is-revealing > *,
+.cf-sandbox-row.is-revealing>*,
 .cf-empty-box.is-revealing {
   animation: cfListReveal 0.26s ease-out both;
 }
@@ -1209,6 +1329,7 @@
   from {
     opacity: 0;
   }
+
   to {
     opacity: 1;
   }
@@ -1248,4 +1369,3 @@
   opacity: 1;
   transform: translateY(0);
 }
-

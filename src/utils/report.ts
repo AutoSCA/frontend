@@ -680,12 +680,12 @@ export function getDonutCenterReadout(
   const total = report?.summary?.total ?? 0;
   if (total === 0) {
     return {
-      key: 'SAFE',
+      key: 'ALL',
       numericValue: 0,
       value: '0',
-      label: 'SAFE',
-      color: 'var(--sev-safe)',
-      dot: 'var(--sev-safe-dot)',
+      label: t('report.summary.totalVulns'),
+      color: 'var(--kumo-subtle)',
+      dot: '',
     };
   }
   if (focusSev && REPORT_SEVERITY_META[focusSev]) {

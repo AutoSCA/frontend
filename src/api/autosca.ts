@@ -1,6 +1,6 @@
 import { API_ENDPOINTS, getOrCreateGuestUserUuid } from '../constants/api';
 import { t } from '../locales';
-import type { SandboxItem, SchedulerItem } from '../types';
+import type { AgentJobItem, SandboxItem, SchedulerItem } from '../types';
 import { normalizeGithubUrl } from '../utils/format';
 
 export class ApiError extends Error {
@@ -243,6 +243,75 @@ export async function apiDeleteScheduler(schedulerUuid: string): Promise<ApiEnve
   const data = await parseJsonSafe(res);
   if (!res.ok || !data.result) {
     throw createApiError(res.status, 'api.deleteSchedulerFailed', true);
+  }
+  return data;
+}
+
+export async function apiPostAgent(sandboxUuid: string): Promise<ApiEnvelope<AgentJobItem>> {
+  const res = await fetch(API_ENDPOINTS.POST_AGENT, {
+    method: 'POST',
+    credentials: 'include',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ sandbox_uuid: sandboxUuid }),
+  });
+  const data = await parseJsonSafe<AgentJobItem>(res);
+  if (!res.ok || !data.result) {
+    throw createApiError(res.status, 'api.postAgentFailed', true);
+  }
+  return data;
+}
+
+export async function apiGetAgentList(): Promise<ApiEnvelope<AgentJobItem[]>> {
+  const res = await fetch(API_ENDPOINTS.GET_AGENT_LIST, {
+    method: 'GET',
+    credentials: 'include',
+    cache: 'no-store',
+  });
+  const data = await parseJsonSafe<AgentJobItem[]>(res);
+  if (!res.ok || !data.result) {
+    throw createApiError(res.status, 'api.getAgentListFailed', true);
+  }
+  return data;
+}
+
+export async function apiGetAgentStatus(): Promise<ApiEnvelope<AgentJobItem[]>> {
+  const res = await fetch(API_ENDPOINTS.GET_AGENT_STATUS, {
+    method: 'GET',
+    credentials: 'include',
+    cache: 'no-store',
+  });
+  const data = await parseJsonSafe<AgentJobItem[]>(res);
+  if (!res.ok || !data.result) {
+    throw new ApiError('', res.status);
+  }
+  return data;
+}
+
+export async function apiGetAgentReport(
+  sandboxUuid: string
+): Promise<ApiEnvelope<Record<string, unknown>>> {
+  const url = buildUrl(API_ENDPOINTS.GET_AGENT_REPORT, { sandbox_uuid: sandboxUuid });
+  const res = await fetch(url, {
+    method: 'GET',
+    credentials: 'include',
+    cache: 'no-store',
+  });
+  const data = await parseJsonSafe<Record<string, unknown>>(res);
+  if (!res.ok || !data.result) {
+    throw new ApiError('', res.status);
+  }
+  return data;
+}
+
+export async function apiDeleteAgent(sandboxUuid: string): Promise<ApiEnvelope> {
+  const url = buildUrl(API_ENDPOINTS.DELETE_AGENT, { sandbox_uuid: sandboxUuid });
+  const res = await fetch(url, {
+    method: 'DELETE',
+    credentials: 'include',
+  });
+  const data = await parseJsonSafe(res);
+  if (!res.ok || !data.result) {
+    throw createApiError(res.status, 'api.deleteAgentFailed', true);
   }
   return data;
 }

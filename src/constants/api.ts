@@ -36,6 +36,11 @@ export const API_ENDPOINTS = {
   GET_LIST: `${SESSION_API_BASE}/gachon-p-project-sca-get-sandbox-list`,
   DELETE_SANDBOX: `${SESSION_API_BASE}/gachon-p-project-sca-delete-sandbox`,
   GET_REPORT: `${SESSION_API_BASE}/gachon-p-project-sca-get-report`,
+  POST_AGENT: `${SESSION_API_BASE}/gachon-p-project-sca-post-agent`,
+  GET_AGENT_LIST: `${SESSION_API_BASE}/gachon-p-project-sca-get-agent-list`,
+  GET_AGENT_STATUS: `${SESSION_API_BASE}/gachon-p-project-sca-get-agent-status`,
+  GET_AGENT_REPORT: `${SESSION_API_BASE}/gachon-p-project-sca-get-agent-report`,
+  DELETE_AGENT: `${SESSION_API_BASE}/gachon-p-project-sca-delete-agent`,
   POST_SCHEDULER: `${SESSION_API_BASE}/gachon-p-project-sca-post-scheduler`,
   GET_SCHEDULER_LIST: `${SESSION_API_BASE}/gachon-p-project-sca-get-scheduler-list`,
   PATCH_SCHEDULER: `${SESSION_API_BASE}/gachon-p-project-sca-patch-scheduler`,
@@ -53,6 +58,5 @@ export const API_ENDPOINTS = {
 
 export const PRIVACY_POLICY_URL = 'https://github.com/AutoSCA/privacy-policy/blob/main/README.md';
 
-export const STEP_LIGHT_MS = 750;
 export const POLL_INTERVAL_MS = 500;
 export const HOURLY_REFRESH_SECOND = 10;

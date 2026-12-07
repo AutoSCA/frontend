@@ -52,7 +52,7 @@ export function SchedulerPage() {
     removeScheduler,
   } = useAppData();
   const { user, loading: authLoading } = useAuth();
-  const { messages, t } = useI18n();
+  const { locale, messages, t } = useI18n();
   const navigate = useNavigate();
 
   const [drawerOpen, setDrawerOpen] = useState(false);
@@ -124,7 +124,7 @@ export function SchedulerPage() {
               const dayIdx = Number(item.scheduler_day);
               const dayName =
                 messages.scheduler.days[dayIdx] ?? t('scheduler.dayFallback', { day: item.scheduler_day });
-              const timeStr = formatScheduleTime(item.scheduler_time);
+              const timeStr = formatScheduleTime(item.scheduler_time, locale);
               const isActive = Number(item.scheduler_status) === 1;
               const toggleLoading = pending.has(`sched-toggle:${uuid}`);
               const runLoading = pending.has(`sched-run:${uuid}`);

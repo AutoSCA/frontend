@@ -55,7 +55,7 @@ const CODE_LANG_META: Record<string, CodeLangInfo> = {
   svg: { mode: 'markup', label: 'SVG' },
 };
 
-function formatInlineReportMarkdown(text: string): string {
+export function formatInlineReportMarkdown(text: string): string {
   const codeTokens: string[] = [];
   const linkTokens: string[] = [];
 

@@ -13,7 +13,6 @@ import {
   computeScannerVennCounts,
   getDonutCenterReadout,
   getDonutKeyOrder,
-  getScannerFilterLabel,
   getVennGlowState,
   type DonutCenterReadout,
 } from '../../utils/report';
@@ -160,17 +159,15 @@ function DonutCenterOverlay({ readout }: { readout: DonutCenterReadout }) {
   return (
     <div
       className={`cf-rpt-donut-center${readout.dot ? ' has-focus' : ''}`}
-      id="reportDonutCenter"
       style={{ '--donut-glow': readout.dot || 'transparent' } as CSSProperties}
     >
       <div
         className={`cf-rpt-donut-total${popping ? ' is-popping' : ''}`}
-        id="reportDonutTotal"
         onAnimationEnd={() => setPopping(false)}
       >
         {displayNum}
       </div>
-      <div className="cf-rpt-donut-sub-slot" id="reportDonutSubSlot">
+      <div className="cf-rpt-donut-sub-slot">
         {subSlots.map((slot) => (
           <div
             key={slot.id}
@@ -197,7 +194,7 @@ export function ReportSummary({
   onToggleTool,
   onToggleLanguage,
 }: ReportSummaryProps) {
-  const { locale, t } = useI18n();
+  const { t } = useI18n();
   const [hoveredSev, setHoveredSev] = useState<ReportSeverity | null>(null);
   const [hoveredVenn, setHoveredVenn] = useState<string | null>(null);
   const [hoveredLang, setHoveredLang] = useState<string | null>(null);
@@ -217,6 +214,7 @@ export function ReportSummary({
     const skelSevs: ReportSeverity[] = ['CRITICAL', 'HIGH', 'MEDIUM', 'LOW'];
     return (
       <div className="cf-report-summary" id="reportSummary">
+
         <div className="cf-rpt-summary-block" aria-busy="true">
           <div className="cf-rpt-block-title">{t('report.summary.severity')}</div>
           <div className="cf-rpt-chart-stage">
@@ -330,16 +328,7 @@ export function ReportSummary({
     : buildSeverityDonutSlices(visibleSeverities, report.summary.bySeverity, total);
 
   const focusSev: ReportSeverity | null = hoveredSev || (hasSevFilter ? activeSeverity : null);
-  const centerReadout = isSafeReport
-    ? {
-        key: 'SAFE',
-        numericValue: 0,
-        value: '0',
-        label: 'SAFE',
-        color: 'var(--sev-safe)',
-        dot: 'var(--sev-safe-dot)',
-      }
-    : getDonutCenterReadout(report, focusSev);
+  const centerReadout = getDonutCenterReadout(report, isSafeReport ? null : focusSev);
 
   // Venn hover state
   const vennHoverIsExact = Boolean(hoveredVenn && hoveredVenn.startsWith('exact:'));
@@ -354,7 +343,7 @@ export function ReportSummary({
   // Languages
   const languages = Array.isArray(report.languages) ? report.languages : [];
   const hasLanguages = languages.length > 0;
-  const isTwoCol = !hasLanguages && !isSafeReport;
+  const hideLanguageBlock = !hasLanguages && !isSafeReport;
   const hasLangFilter = activeLanguage !== 'ALL';
   const langCountSum = languages.reduce((sum, item) => sum + (item.count || 0), 0);
   const canFilterLang = languages.length > 1 && langCountSum > 0;
@@ -368,7 +357,7 @@ export function ReportSummary({
 
   return (
     <div
-      className={`cf-report-summary${isTwoCol ? ' is-two-col' : ''}${revealing ? ' is-revealing' : ''}`}
+      className={`cf-report-summary${hideLanguageBlock ? ' is-two-col' : ''}${revealing ? ' is-revealing' : ''}`}
       id="reportSummary"
       onPointerLeave={() => {
         setHoveredSev(null);
@@ -389,7 +378,7 @@ export function ReportSummary({
                   cy="108"
                   r="81"
                   fill="none"
-                  stroke="var(--sev-safe-dot)"
+                  stroke="var(--kumo-recessed)"
                   strokeWidth="22"
                   aria-label={t('report.summary.noVulns')}
                 />
@@ -400,11 +389,6 @@ export function ReportSummary({
                   const isDimmed = hasSevFilter && !isSelected;
                   const isHovered = hoveredSev === slice.sev;
                   const cls = `cf-rpt-donut-slice${isSelected ? ' is-active' : ''}${isDimmed ? ' is-dimmed' : ''}${isHovered ? ' is-hovered' : ''}`;
-                  const label = t('report.summary.severitySliceLabel', {
-                    label: meta.label,
-                    count: slice.count,
-                    pct: slice.pct,
-                  });
 
                   if (slice.isFullRing) {
                     return (
@@ -419,14 +403,11 @@ export function ReportSummary({
                         strokeWidth="22"
                         role="button"
                         tabIndex={0}
-                        aria-label={label}
                         onPointerEnter={() => setHoveredSev(slice.sev)}
                         onPointerLeave={() => setHoveredSev(null)}
                         onClick={() => onToggleSeverity(slice.sev)}
                         onKeyDown={(e) => onEnterOrSpace(e, () => onToggleSeverity(slice.sev))}
-                      >
-                        <title>{label}</title>
-                      </circle>
+                      />
                     );
                   }
                   return (
@@ -437,14 +418,11 @@ export function ReportSummary({
                       fill={meta.dot}
                       role="button"
                       tabIndex={0}
-                      aria-label={label}
                       onPointerEnter={() => setHoveredSev(slice.sev)}
                       onPointerLeave={() => setHoveredSev(null)}
                       onClick={() => onToggleSeverity(slice.sev)}
                       onKeyDown={(e) => onEnterOrSpace(e, () => onToggleSeverity(slice.sev))}
-                    >
-                      <title>{label}</title>
-                    </path>
+                    />
                   );
                 })
               )}
@@ -522,8 +500,6 @@ export function ReportSummary({
               {REPORT_VENN_GEOMETRY.regions.map((region) => {
                 const count = venn.regions[region.key] ?? 0;
                 const isEmpty = count === 0;
-                const pct = total > 0 ? Math.round((count / total) * 100) : 0;
-                const regionLabel = getScannerFilterLabel(`exact:${region.key}`, locale);
                 const isSelected = activeExactRegion === region.key;
                 const isDimmed =
                   hasToolFilter &&
@@ -567,7 +543,6 @@ export function ReportSummary({
                       if (!isEmpty) onEnterOrSpace(e, () => onToggleTool(exactKey));
                     }}
                   >
-                    <title>{t('report.summary.vennRegionTitle', { label: regionLabel, count, pct })}</title>
                     <path className="cf-rpt-venn-path" d={region.d} style={{ fill: region.fill }} />
                     <text className="cf-rpt-venn-count" x={region.lx} y={region.ly}>
                       {count}
@@ -650,12 +625,6 @@ export function ReportSummary({
                   const isSelected = activeLanguage === lang.key;
                   const isDimmed = hasLangFilter && !isSelected;
                   const isHovered = hoveredLang === lang.key;
-                  const pctStr = lang.count > 0 && lang.pct === 0 ? '<1%' : `${lang.pct}%`;
-                  const label = t('report.summary.langSegLabel', {
-                    label: lang.label,
-                    count: lang.count,
-                    pct: pctStr,
-                  });
                   const flexGrow = Math.max(lang.count, langCountSum * 0.06);
 
                   if (!canFilterLang) {
@@ -664,8 +633,6 @@ export function ReportSummary({
                         key={lang.key}
                         className="cf-rpt-lang-vseg is-static"
                         style={{ flex: '1 0 0', background: lang.color }}
-                        title={label}
-                        aria-label={label}
                       />
                     );
                   }
@@ -675,8 +642,6 @@ export function ReportSummary({
                       type="button"
                       className={`cf-rpt-lang-vseg${isSelected ? ' is-active' : ''}${isDimmed ? ' is-dimmed' : ''}${isHovered ? ' is-hovered' : ''}`}
                       style={{ flex: `${flexGrow} 0 0`, background: lang.color }}
-                      title={label}
-                      aria-label={label}
                       onPointerEnter={() => setHoveredLang(lang.key)}
                       onPointerLeave={() => setHoveredLang(null)}
                       onClick={() => onToggleLanguage(lang.key)}

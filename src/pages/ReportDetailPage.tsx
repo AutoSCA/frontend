@@ -280,6 +280,10 @@ export function ReportDetailPage() {
         <div className="cf-sandbox-header" id="reportHeader">
           {loading && !sourceUrl ? (
             <div className="cf-sandbox-title-wrap cf-report-path">
+              <span className="cf-sandbox-heading cf-section-crumb">{t('nav.sectionSca')}</span>
+              <span className="cf-report-path-sep" aria-hidden="true">
+                <CaretRightIcon />
+              </span>
               <button
                 type="button"
                 className="cf-sandbox-heading cf-report-path-root"
@@ -295,6 +299,10 @@ export function ReportDetailPage() {
             </div>
           ) : (
             <div className="cf-sandbox-title-wrap cf-report-path">
+              <span className="cf-sandbox-heading cf-section-crumb">{t('nav.sectionSca')}</span>
+              <span className="cf-report-path-sep" aria-hidden="true">
+                <CaretRightIcon />
+              </span>
               <button
                 type="button"
                 className="cf-sandbox-heading cf-report-path-root"

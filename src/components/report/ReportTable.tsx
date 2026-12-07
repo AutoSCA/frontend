@@ -18,6 +18,7 @@ import {
 } from '../../constants/report';
 import { useI18n } from '../../context/I18nContext';
 import type {
+  AiReportVulnerability,
   NormalizedReport,
   PackageFilter,
   ReportPackageSummary,
@@ -30,6 +31,7 @@ import { VersionInline } from './VersionInline';
 
 type StoredColWidths = {
   vulnerabilities?: { col0?: number; col2?: number; col3?: number };
+  aiVulnerabilities?: { col0?: number; col1?: number; col3?: number; col4?: number };
   packages?: { col0?: number; col2?: number; col3?: number };
 };
 
@@ -37,8 +39,9 @@ const LEGACY_STORAGE_KEY_REPORT_COLS = 'autosca_report_col_widths_v5';
 
 function hasCustomColWidths(widths: StoredColWidths): boolean {
   const vulnCount = widths.vulnerabilities ? Object.keys(widths.vulnerabilities).length : 0;
+  const aiVulnCount = widths.aiVulnerabilities ? Object.keys(widths.aiVulnerabilities).length : 0;
   const pkgCount = widths.packages ? Object.keys(widths.packages).length : 0;
-  return vulnCount > 0 || pkgCount > 0;
+  return vulnCount > 0 || aiVulnCount > 0 || pkgCount > 0;
 }
 
 function loadStoredColWidths(): StoredColWidths {
@@ -56,7 +59,13 @@ function loadStoredColWidths(): StoredColWidths {
       }
     }
     const parsed = raw ? (JSON.parse(raw) as StoredColWidths | null) : null;
-    if (parsed && typeof parsed === 'object') return parsed;
+    if (parsed && typeof parsed === 'object') {
+      const aiBucket = parsed.aiVulnerabilities as Record<string, unknown> | undefined;
+      if (aiBucket && ('col2' in aiBucket || 'col5' in aiBucket)) {
+        delete parsed.aiVulnerabilities;
+      }
+      return parsed;
+    }
   } catch {
     // ignore storage restriction
   }
@@ -103,6 +112,7 @@ interface ReportTableProps {
   visibleLimit: number;
   selectedVulnKey: string | null;
   revealing: boolean;
+  showAiImpact?: boolean;
   scrollBodyRef: RefObject<HTMLDivElement | null>;
   onLoadMore: () => void;
   onSelectVuln: (vulnKey: string) => void;
@@ -120,6 +130,7 @@ export const ReportTable = memo(forwardRef<ReportTableHandle, ReportTableProps>(
     visibleLimit,
     selectedVulnKey,
     revealing,
+    showAiImpact = false,
     scrollBodyRef,
     onLoadMore,
     onSelectVuln,
@@ -327,16 +338,21 @@ export const ReportTable = memo(forwardRef<ReportTableHandle, ReportTableProps>(
   const applyColWidthsToEl = useCallback((widths: StoredColWidths) => {
     const listEl = listRef.current;
     if (!listEl) return;
-    const mapping: Array<[keyof StoredColWidths, 'col0' | 'col2' | 'col3', string]> = [
+    const mapping: Array<[keyof StoredColWidths, string, string]> = [
       ['vulnerabilities', 'col0', '--vt-col-0'],
       ['vulnerabilities', 'col2', '--vt-col-2'],
       ['vulnerabilities', 'col3', '--vt-col-3'],
+      ['aiVulnerabilities', 'col0', '--vt-ai-col-0'],
+      ['aiVulnerabilities', 'col1', '--vt-ai-col-1'],
+      ['aiVulnerabilities', 'col3', '--vt-ai-col-3'],
+      ['aiVulnerabilities', 'col4', '--vt-ai-col-4'],
       ['packages', 'col0', '--vt-pkg-col-0'],
       ['packages', 'col2', '--vt-pkg-col-2'],
       ['packages', 'col3', '--vt-pkg-col-3'],
     ];
     mapping.forEach(([tabKey, propKey, cssVar]) => {
-      const val = Number(widths[tabKey]?.[propKey]);
+      const bucket = widths[tabKey] as Record<string, number | undefined> | undefined;
+      const val = Number(bucket?.[propKey]);
       if (Number.isFinite(val) && val > 0) {
         listEl.style.setProperty(cssVar, `${Math.round(val)}px`);
       } else {
@@ -349,41 +365,50 @@ export const ReportTable = memo(forwardRef<ReportTableHandle, ReportTableProps>(
     applyColWidthsToEl(colWidths);
   }, [colWidths, loading, error, report, applyColWidthsToEl]);
 
-  // Column resizer handlers — 3개의 경계선 위치(d0: 좌측 기준, d1/d2: 우측 기준)를 각각 독립적으로 제어
-  const handleResizerDoubleClick = (isPkg: boolean, colIdx: '0' | '1' | '2') => {
-    const tabKey = isPkg ? 'packages' : 'vulnerabilities';
-    const defCol2 = isPkg ? 204 : 180;
-    const defCol3 = isPkg ? 240 : 210;
-    const defD1 = defCol2 + defCol3;
+  // Column resizer handlers — 경계선 위치를 각각 독립적으로 제어
+  const handleResizerDoubleClick = (isPkg: boolean, colIdx: '0' | 'ai1' | '1' | '2') => {
+    const isAi = !isPkg && showAiImpact;
+    const tabKey: keyof StoredColWidths = isPkg
+      ? 'packages'
+      : isAi
+        ? 'aiVulnerabilities'
+        : 'vulnerabilities';
+    const defRight1 = isPkg ? 204 : 180;
+    const defRight2 = isPkg ? 240 : 210;
+    const defD1 = defRight1 + defRight2;
     const minCol = 24;
+
+    const right1Key = isAi ? 'col3' : 'col2';
+    const right2Key = isAi ? 'col4' : 'col3';
+
+    const curBucket = (colWidthsRef.current[tabKey] || {}) as Record<string, number | undefined>;
+    const target: Record<string, number | undefined> = { ...curBucket };
+    const curR1 = Number.isFinite(target[right1Key]) ? Number(target[right1Key]) : defRight1;
+    const curR2 = Number.isFinite(target[right2Key]) ? Number(target[right2Key]) : defRight2;
+
+    if (colIdx === '0') {
+      delete target.col0;
+    } else if (colIdx === 'ai1' && isAi) {
+      delete target.col1;
+    } else if (colIdx === '1') {
+      const nextD1 = Math.max(curR2 + minCol, defD1);
+      const nextR1 = Math.round(nextD1 - curR2);
+      if (nextR1 === defRight1) delete target[right1Key];
+      else target[right1Key] = nextR1;
+    } else if (colIdx === '2') {
+      const curD1 = curR1 + curR2;
+      const nextR2 = Math.max(minCol, Math.min(curD1 - minCol, defRight2));
+      const nextR1 = Math.round(curD1 - nextR2);
+      if (nextR2 === defRight2) delete target[right2Key];
+      else target[right2Key] = nextR2;
+      if (nextR1 === defRight1) delete target[right1Key];
+      else target[right1Key] = nextR1;
+    }
 
     const next: StoredColWidths = {
       ...colWidthsRef.current,
-      [tabKey]: { ...(colWidthsRef.current[tabKey] || {}) },
+      [tabKey]: target,
     };
-    const target = next[tabKey]!;
-    const curCol2 = Number.isFinite(target.col2) ? Number(target.col2) : defCol2;
-    const curCol3 = Number.isFinite(target.col3) ? Number(target.col3) : defCol3;
-
-    if (colIdx === '0') {
-      // 경계선 0만 기본 위치로 복원 (경계선 1·2 고정)
-      delete target.col0;
-    } else if (colIdx === '1') {
-      // 경계선 1만 기본 위치(defD1)로 복원 (경계선 0·2 고정)
-      const nextD1 = Math.max(curCol3 + minCol, defD1);
-      const nextCol2 = Math.round(nextD1 - curCol3);
-      if (nextCol2 === defCol2) delete target.col2;
-      else target.col2 = nextCol2;
-    } else if (colIdx === '2') {
-      // 경계선 2만 기본 위치(defCol3)로 복원 (경계선 0·1 고정)
-      const curD1 = curCol2 + curCol3;
-      const nextCol3 = Math.max(minCol, Math.min(curD1 - minCol, defCol3));
-      const nextCol2 = Math.round(curD1 - nextCol3);
-      if (nextCol3 === defCol3) delete target.col3;
-      else target.col3 = nextCol3;
-      if (nextCol2 === defCol2) delete target.col2;
-      else target.col2 = nextCol2;
-    }
     setColWidths(next);
     saveStoredColWidths(next);
   };
@@ -391,25 +416,39 @@ export const ReportTable = memo(forwardRef<ReportTableHandle, ReportTableProps>(
   const handleResizerPointerDown = (
     e: ReactPointerEvent<HTMLSpanElement>,
     isPkg: boolean,
-    colIdx: '0' | '1' | '2'
+    colIdx: '0' | 'ai1' | '1' | '2'
   ) => {
     if (e.button !== 0) return;
     const listEl = listRef.current;
     const handle = e.currentTarget;
     const thead = handle.closest('.cf-vuln-thead');
-    if (!listEl || !thead || thead.children.length < 4) return;
+    const isAi = !isPkg && showAiImpact;
+    const dataColCount = isAi ? 5 : 4;
+    if (!listEl || !thead || thead.children.length < dataColCount) return;
 
     e.preventDefault();
-    const tabKey = isPkg ? 'packages' : 'vulnerabilities';
-    const prefix = isPkg ? '--vt-pkg-col-' : '--vt-col-';
+    const tabKey: keyof StoredColWidths = isPkg
+      ? 'packages'
+      : isAi
+        ? 'aiVulnerabilities'
+        : 'vulnerabilities';
+    const prefix = isPkg ? '--vt-pkg-col-' : isAi ? '--vt-ai-col-' : '--vt-col-';
     const startX = e.clientX;
-    const w = [0, 1, 2, 3].map((i) => thead.children[i].getBoundingClientRect().width);
-    const hasActionCol = thead.children.length >= 5;
-    const actionW = hasActionCol ? thead.children[4].getBoundingClientRect().width || 24 : 0;
+
+    const w = Array.from({ length: dataColCount }, (_, i) =>
+      thead.children[i].getBoundingClientRect().width
+    );
+    const hasActionCol = thead.children.length > dataColCount;
+    const actionW = hasActionCol
+      ? thead.children[dataColCount].getBoundingClientRect().width || 24
+      : 0;
     const gapCount = thead.children.length - 1;
     const innerW = thead.clientWidth - 28 - gapCount * 14 - actionW;
     const minCol = 24;
-    const startD1 = w[2] + w[3];
+
+    const r1Idx = isAi ? 3 : 2;
+    const r2Idx = isAi ? 4 : 3;
+    const startD1 = w[r1Idx] + w[r2Idx];
 
     handle.classList.add('is-resizing');
     document.body.classList.add('is-col-resizing');
@@ -422,31 +461,37 @@ export const ReportTable = memo(forwardRef<ReportTableHandle, ReportTableProps>(
       dragRaf = null;
       const dx = pendingClientX - startX;
       if (colIdx === '0') {
-        // 경계선 0 이동 (경계선 1·2 고정)
-        const max0 = Math.max(minCol, innerW - startD1 - minCol);
+        const fixedLeftOther = isAi ? w[1] : 0;
+        const max0 = Math.max(minCol, innerW - fixedLeftOther - startD1 - minCol);
         const next0 = Math.max(minCol, Math.min(max0, Math.round(w[0] + dx)));
         if (next0 !== latest[0]) {
           latest[0] = next0;
           listEl.style.setProperty(`${prefix}0`, `${next0}px`);
         }
+      } else if (colIdx === 'ai1' && isAi) {
+        const max1 = Math.max(minCol, innerW - w[0] - startD1 - minCol);
+        const next1 = Math.max(minCol, Math.min(max1, Math.round(w[1] + dx)));
+        if (next1 !== latest[1]) {
+          latest[1] = next1;
+          listEl.style.setProperty(`${prefix}1`, `${next1}px`);
+        }
       } else if (colIdx === '1') {
-        // 경계선 1 이동 (경계선 0·2 고정)
-        const max2 = Math.max(minCol, innerW - w[0] - w[3] - minCol);
-        const next2 = Math.max(minCol, Math.min(max2, Math.round(w[2] - dx)));
-        if (next2 !== latest[2]) {
-          latest[2] = next2;
-          listEl.style.setProperty(`${prefix}2`, `${next2}px`);
+        const leftSum = isAi ? w[0] + w[1] : w[0];
+        const maxR1 = Math.max(minCol, innerW - leftSum - w[r2Idx] - minCol);
+        const nextR1 = Math.max(minCol, Math.min(maxR1, Math.round(w[r1Idx] - dx)));
+        if (nextR1 !== latest[r1Idx]) {
+          latest[r1Idx] = nextR1;
+          listEl.style.setProperty(`${prefix}${r1Idx}`, `${nextR1}px`);
         }
       } else if (colIdx === '2') {
-        // 경계선 2 이동 (경계선 0·1 고정: col2 + col3 = startD1 유지)
-        const clampedDx = Math.max(minCol - w[2], Math.min(w[3] - minCol, Math.round(dx)));
-        const next2 = Math.round(w[2] + clampedDx);
-        const next3 = Math.round(startD1 - next2);
-        if (next2 !== latest[2] || next3 !== latest[3]) {
-          latest[2] = next2;
-          latest[3] = next3;
-          listEl.style.setProperty(`${prefix}2`, `${next2}px`);
-          listEl.style.setProperty(`${prefix}3`, `${next3}px`);
+        const clampedDx = Math.max(minCol - w[r1Idx], Math.min(w[r2Idx] - minCol, Math.round(dx)));
+        const nextR1 = Math.round(w[r1Idx] + clampedDx);
+        const nextR2 = Math.round(startD1 - nextR1);
+        if (nextR1 !== latest[r1Idx] || nextR2 !== latest[r2Idx]) {
+          latest[r1Idx] = nextR1;
+          latest[r2Idx] = nextR2;
+          listEl.style.setProperty(`${prefix}${r1Idx}`, `${nextR1}px`);
+          listEl.style.setProperty(`${prefix}${r2Idx}`, `${nextR2}px`);
         }
       }
     };
@@ -469,12 +514,15 @@ export const ReportTable = memo(forwardRef<ReportTableHandle, ReportTableProps>(
       handle.classList.remove('is-resizing');
       document.body.classList.remove('is-col-resizing');
 
-      const nextSaved = { ...(colWidthsRef.current[tabKey] || {}) };
+      const nextSaved = {
+        ...((colWidthsRef.current[tabKey] || {}) as Record<string, number | undefined>),
+      };
       if (colIdx === '0') nextSaved.col0 = latest[0];
-      else if (colIdx === '1') nextSaved.col2 = latest[2];
+      else if (colIdx === 'ai1' && isAi) nextSaved.col1 = latest[1];
+      else if (colIdx === '1') nextSaved[`col${r1Idx}`] = latest[r1Idx];
       else if (colIdx === '2') {
-        nextSaved.col2 = latest[2];
-        nextSaved.col3 = latest[3];
+        nextSaved[`col${r1Idx}`] = latest[r1Idx];
+        nextSaved[`col${r2Idx}`] = latest[r2Idx];
       }
       const nextAll: StoredColWidths = { ...colWidthsRef.current, [tabKey]: nextSaved };
       setColWidths(nextAll);
@@ -503,7 +551,12 @@ export const ReportTable = memo(forwardRef<ReportTableHandle, ReportTableProps>(
         className="cf-sandbox-list cf-report-list is-table-mode is-loading"
         id="reportListContainer"
       >
-        <div className="cf-vuln-thead" role="row">
+        <div className={`cf-vuln-thead${showAiImpact ? ' is-ai' : ''}`} role="row">
+          {showAiImpact && (
+            <div className="cf-vt-th">
+              <span className="cf-vt-th-label">{t('aiVerify.detail.table.colVerdict')}</span>
+            </div>
+          )}
           <div className="cf-vt-th">
             <span className="cf-vt-th-label">{t('report.table.colSeverity')}</span>
           </div>
@@ -520,7 +573,13 @@ export const ReportTable = memo(forwardRef<ReportTableHandle, ReportTableProps>(
         </div>
         <div className="cf-vuln-tbody" aria-hidden="true">
           {SKEL_PATTERNS.slice(0, skelCount).map(([wSev, wId, wPkg, wVer], idx) => (
-            <div key={idx} className="cf-vuln-tr">
+            <div key={idx} className={`cf-vuln-tr${showAiImpact ? ' is-ai' : ''}`}>
+              {showAiImpact && (
+                <div className="cf-vt-ai-verdict">
+                  <span className="cf-skel cf-skel-text" style={{ width: 52, height: 12 }} />
+                  <span className="cf-skel cf-skel-text" style={{ width: 16, height: 11 }} />
+                </div>
+              )}
               <div className="cf-vt-sev">
                 <span className="cf-skel cf-skel-text" style={{ width: wSev, height: 12 }} />
                 <span className="cf-skel cf-skel-text" style={{ width: 24, height: 11 }} />
@@ -551,7 +610,7 @@ export const ReportTable = memo(forwardRef<ReportTableHandle, ReportTableProps>(
   }
 
   const isPkgTab = tab === 'packages';
-  const resizer = (colIdx: '0' | '1' | '2') => (
+  const resizer = (colIdx: '0' | 'ai1' | '1' | '2') => (
     <span
       className="cf-vt-resizer"
       role="separator"
@@ -594,11 +653,24 @@ export const ReportTable = memo(forwardRef<ReportTableHandle, ReportTableProps>(
           </div>
         </div>
       ) : (
-        <div className="cf-vuln-thead" role="row">
-          <div className="cf-vt-th">
-            <span className="cf-vt-th-label">{t('report.table.colSeverity')}</span>
-            {resizer('0')}
-          </div>
+        <div className={`cf-vuln-thead${showAiImpact ? ' is-ai' : ''}`} role="row">
+          {showAiImpact ? (
+            <>
+              <div className="cf-vt-th">
+                <span className="cf-vt-th-label">{t('aiVerify.detail.table.colVerdict')}</span>
+                {resizer('0')}
+              </div>
+              <div className="cf-vt-th">
+                <span className="cf-vt-th-label">{t('report.table.colSeverity')}</span>
+                {resizer('ai1')}
+              </div>
+            </>
+          ) : (
+            <div className="cf-vt-th">
+              <span className="cf-vt-th-label">{t('report.table.colSeverity')}</span>
+              {resizer('0')}
+            </div>
+          )}
           <div className="cf-vt-th">
             <span className="cf-vt-th-label">{t('report.table.colVuln')}</span>
             {resizer('1')}
@@ -630,14 +702,6 @@ export const ReportTable = memo(forwardRef<ReportTableHandle, ReportTableProps>(
                     : '';
                 const pkgLabel = `${pkg.name}@${pkg.version}`;
                 const distEntries = REPORT_SEVERITY_ORDER.filter((sev) => (pkg.counts?.[sev] || 0) > 0);
-                const distTip = distEntries
-                  .map((sev) =>
-                    t('report.table.distSegLabel', {
-                      label: REPORT_SEVERITY_META[sev].label,
-                      count: pkg.counts[sev],
-                    })
-                  )
-                  .join(' · ');
 
                 return (
                   <div
@@ -674,7 +738,7 @@ export const ReportTable = memo(forwardRef<ReportTableHandle, ReportTableProps>(
                     >
                       <VersionInline currentVer={pkg.version} fixText={fixText} />
                     </div>
-                    <div className="cf-vt-dist" title={distTip}>
+                    <div className="cf-vt-dist">
                       <div className="cf-vt-dist-bar" aria-hidden="true">
                         {distEntries.map((sev) => {
                           const m = REPORT_SEVERITY_META[sev];
@@ -706,11 +770,16 @@ export const ReportTable = memo(forwardRef<ReportTableHandle, ReportTableProps>(
                     ? t('report.version.orAbove', { version: vuln.fixedVersions[0] })
                     : '';
                 const isSelected = selectedVulnKey === vuln._key;
+                const impact = showAiImpact
+                  ? (vuln as Partial<AiReportVulnerability>).impact
+                  : undefined;
+                const affectedCount = impact?.affectedCount ?? 0;
+                const needsReviewCount = impact?.needsReviewCount ?? 0;
 
                 return (
                   <div
                     key={vuln._key}
-                    className={`cf-vuln-tr is-clickable${isSelected ? ' is-selected' : ''}`}
+                    className={`cf-vuln-tr is-clickable${showAiImpact ? ' is-ai' : ''}${isSelected ? ' is-selected' : ''}`}
                     data-vuln-key={vuln._key}
                     role="button"
                     tabIndex={0}
@@ -720,6 +789,51 @@ export const ReportTable = memo(forwardRef<ReportTableHandle, ReportTableProps>(
                     }}
                     onKeyDown={(e) => onEnterOrSpace(e, () => onSelectVuln(vuln._key))}
                   >
+                    {showAiImpact && (
+                      <div className="cf-vt-ai-verdict">
+                        {affectedCount > 0 && needsReviewCount > 0 ? (
+                          <>
+                            <span className="cf-vt-ai-label is-affected">
+                              {t('aiVerify.detail.table.statusAffected')}
+                            </span>
+                            <span className="cf-vt-ai-num">
+                              {t('aiVerify.detail.table.countUnit', { count: affectedCount })}
+                            </span>
+                            <span className="cf-vt-ai-sep" aria-hidden="true">
+                              ·
+                            </span>
+                            <span className="cf-vt-ai-label is-review">
+                              {t('aiVerify.detail.table.statusNeedsReview')}
+                            </span>
+                            <span className="cf-vt-ai-num">
+                              {t('aiVerify.detail.table.countUnit', { count: needsReviewCount })}
+                            </span>
+                          </>
+                        ) : affectedCount > 0 ? (
+                          <>
+                            <span className="cf-vt-ai-label is-affected">
+                              {t('aiVerify.detail.table.statusAffected')}
+                            </span>
+                            <span className="cf-vt-ai-num">
+                              {t('aiVerify.detail.table.countUnit', { count: affectedCount })}
+                            </span>
+                          </>
+                        ) : needsReviewCount > 0 ? (
+                          <>
+                            <span className="cf-vt-ai-label is-review">
+                              {t('aiVerify.detail.table.statusNeedsReview')}
+                            </span>
+                            <span className="cf-vt-ai-num">
+                              {t('aiVerify.detail.table.countUnit', { count: needsReviewCount })}
+                            </span>
+                          </>
+                        ) : (
+                          <span className="cf-vt-ai-label is-manual">
+                            {t('aiVerify.detail.table.statusManual')}
+                          </span>
+                        )}
+                      </div>
+                    )}
                     <div className="cf-vt-sev">
                       <span className={`cf-vt-sev-label ${sevMeta.cls}`}>{sevMeta.label}</span>
                       {vuln.cvssScore != null && (

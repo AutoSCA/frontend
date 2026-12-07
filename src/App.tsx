@@ -9,6 +9,10 @@ import { AuthProvider } from './context/AuthContext';
 import { I18nProvider } from './context/I18nContext';
 import { ThemeProvider } from './context/ThemeContext';
 import { ToastProvider } from './context/ToastContext';
+import { AiFailedPage } from './pages/AiFailedPage';
+import { AiReportDetailPage } from './pages/AiReportDetailPage';
+import { AiReportsPage } from './pages/AiReportsPage';
+import { AiVerifyingPage } from './pages/AiVerifyingPage';
 import { HomePage } from './pages/HomePage';
 import { LoginPage } from './pages/LoginPage';
 import { ReportDetailPage } from './pages/ReportDetailPage';
@@ -96,6 +100,10 @@ function AppShell() {
               <Route path="/reports" element={<SandboxListPage filter="completed" />} />
               <Route path="/reports/:uuid" element={<ReportDetailPage />} />
               <Route path="/failed" element={<SandboxListPage filter="failed" />} />
+              <Route path="/ai-verifying" element={<AiVerifyingPage />} />
+              <Route path="/ai-reports" element={<AiReportsPage />} />
+              <Route path="/ai-reports/:uuid" element={<AiReportDetailPage />} />
+              <Route path="/ai-failed" element={<AiFailedPage />} />
               <Route path="/settings" element={<SettingsPage />} />
               <Route path="*" element={<Navigate to="/" replace />} />
             </Routes>

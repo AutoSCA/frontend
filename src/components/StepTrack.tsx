@@ -1,9 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
-import { STEP_LIGHT_MS } from '../constants/api';
-import { useAppData } from '../context/AppDataContext';
 import { useI18n } from '../context/I18nContext';
 import type { StatusInfo } from '../types';
-import { getLitCount } from '../utils/format';
 
 function StatusDescContent({ info }: { info: StatusInfo }) {
   const desc = String(info.desc || '');
@@ -106,58 +103,57 @@ export function StatusTextSlot({ info }: { info: StatusInfo }) {
   );
 }
 
+const DEFAULT_TOTAL_STEPS = 7;
+
 interface StepTrackProps {
-  uuid: string;
   info: StatusInfo;
+  percent?: number;
+  trackTitle?: string;
 }
 
-export function StepTrack({ uuid, info }: StepTrackProps) {
-  const { litTrackerRef } = useAppData();
+export function StepTrack({ info, percent, trackTitle: customTitle }: StepTrackProps) {
   const { messages } = useI18n();
   const stepShortTitles = messages.sandbox.stepShortTitles as Record<number, string>;
   const stepNames = messages.sandbox.steps as Record<number, string>;
-  const now = Date.now();
-  const litCount = getLitCount(info);
-  const tracker = litTrackerRef.current;
 
-  const prev = tracker.prevLit[uuid];
-  if (prev !== undefined && litCount > prev) {
-    for (let s = prev + 1; s <= litCount; s += 1) {
-      tracker.litAt[`${uuid}:${s}`] = now;
-    }
-  }
-  tracker.prevLit[uuid] = litCount;
+  const isCompleted = info.group === 'completed';
+  const isFailed = info.group === 'failed';
+  const currentStep = isCompleted
+    ? DEFAULT_TOTAL_STEPS
+    : isFailed
+      ? Math.max(1, Math.min(DEFAULT_TOTAL_STEPS, info.failedStep ?? 1))
+      : Math.max(0, Math.min(DEFAULT_TOTAL_STEPS, info.step));
 
-  const steps = [1, 2, 3, 4, 5, 6, 7];
+  const usePercentMode = typeof percent === 'number';
+  const fillPct = usePercentMode
+    ? Math.max(0, Math.min(100, percent))
+    : (currentStep / DEFAULT_TOTAL_STEPS) * 100;
+
+  const stepLabel =
+    currentStep >= 1
+      ? stepShortTitles[currentStep] || stepNames[currentStep] || ''
+      : stepNames[0] || '';
+  const trackTitle =
+    customTitle ??
+    (stepLabel
+      ? `${currentStep}/${DEFAULT_TOTAL_STEPS} · ${stepLabel}`
+      : `${currentStep}/${DEFAULT_TOTAL_STEPS}`);
 
   return (
-    <div className="cf-step-track">
-      {steps.map((s) => {
-        let cls = 'cf-step-bar';
-        if (info.group === 'completed') cls += ' all-done';
-        else if (info.group === 'running') {
-          if (s < info.step) cls += ' done';
-          else if (s === info.step) cls += ' current';
-        } else if (info.group === 'failed') {
-          if (info.failedStep !== null && s < info.failedStep) cls += ' failed-done';
-          else if (s === info.failedStep) cls += ' failed';
-        }
-
-        let delayStyle: { animationDelay: string } | undefined;
-        const litAt = tracker.litAt[`${uuid}:${s}`];
-        if (litAt) {
-          const elapsed = now - litAt;
-          if (elapsed < STEP_LIGHT_MS) {
-            cls += ' lighting';
-            delayStyle = { animationDelay: `-${elapsed}ms` };
-          } else {
-            delete tracker.litAt[`${uuid}:${s}`];
-          }
-        }
-
-        const stepTitle = `${s}/7 · ${stepShortTitles[s] || stepNames[s] || ''}`;
-        return <span key={s} className={cls} style={delayStyle} title={stepTitle} />;
-      })}
+    <div
+      className={`cf-step-track${isFailed ? ' is-failed' : ''}`}
+      role="progressbar"
+      aria-valuemin={0}
+      aria-valuemax={usePercentMode ? 100 : DEFAULT_TOTAL_STEPS}
+      aria-valuenow={usePercentMode ? Math.round(fillPct) : currentStep}
+      title={trackTitle}
+    >
+      {fillPct > 0 && (
+        <span
+          className="cf-step-fill"
+          style={{ width: `${fillPct}%` }}
+        />
+      )}
     </div>
   );
 }

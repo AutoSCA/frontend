@@ -55,7 +55,8 @@ export function ReportToolbar({
   const hasToolFilter = filters.tool !== 'ALL';
   const hasLangFilter = filters.language !== 'ALL';
   const hasPkgFilter = Boolean(filters.packageFilter);
-  const hasAnyFilter = hasSevFilter || hasToolFilter || hasLangFilter || (!isPkgTab && hasPkgFilter);
+  const hasAnyFilter =
+    hasSevFilter || hasToolFilter || hasLangFilter || (!isPkgTab && hasPkgFilter);
 
   const filterPairs: Array<{ key: string; value: string; color?: string; isSev?: boolean }> = [];
   if (filters.severity !== 'ALL') {

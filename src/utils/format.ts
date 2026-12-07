@@ -10,10 +10,14 @@ export function escapeHtml(s: unknown): string {
     .replace(/'/g, '&#39;');
 }
 
-export function formatScheduleTime(hour: number | string): string {
+export function formatScheduleTime(hour: number | string, locale?: Locale): string {
   const n = Number(hour);
   if (Number.isNaN(n) || n < 1 || n > 24) return `${hour}:00`;
-  return `${String(n).padStart(2, '0')}:00`;
+  const isAm = n === 24 || n < 12;
+  const hour12 = n === 24 || n === 12 ? 12 : n > 12 ? n - 12 : n;
+  const period = t(isAm ? 'scheduler.periodAm' : 'scheduler.periodPm', undefined, locale);
+  const hourText = t('scheduler.hourUnit', { hour: hour12 }, locale);
+  return `${period} ${hourText}`;
 }
 
 export function getFailedStepDesc(step: number, locale?: Locale): string {
@@ -99,12 +103,6 @@ export function parseStatus(raw: string | number | undefined | null, locale?: Lo
   };
 }
 
-export function getLitCount(info: StatusInfo): number {
-  if (info.group === 'completed') return 7;
-  if (info.group === 'failed') return info.failedStep || 0;
-  return info.step || 0;
-}
-
 function parseTimestampMs(value: unknown): number | null {
   if (typeof value === 'number' && Number.isFinite(value) && value > 0) {
     return value < 1e12 ? value * 1000 : value;
@@ -128,23 +126,23 @@ function compareNullableDesc(a: number | null, b: number | null): number {
   return b - a;
 }
 
-const SHORT_DATE_TIME_FORMATTER = new Intl.DateTimeFormat(undefined, {
+const SHORT_DATE_TIME_FORMATTER = new Intl.DateTimeFormat('ko-KR', {
   year: 'numeric',
   month: '2-digit',
   day: '2-digit',
-  hour: '2-digit',
+  hour: 'numeric',
   minute: '2-digit',
-  hourCycle: 'h23',
+  hour12: true,
 });
 
-const FULL_DATE_TIME_FORMATTER = new Intl.DateTimeFormat(undefined, {
+const FULL_DATE_TIME_FORMATTER = new Intl.DateTimeFormat('ko-KR', {
   year: 'numeric',
   month: '2-digit',
   day: '2-digit',
-  hour: '2-digit',
+  hour: 'numeric',
   minute: '2-digit',
   second: '2-digit',
-  hourCycle: 'h23',
+  hour12: true,
   timeZoneName: 'short',
 });
 

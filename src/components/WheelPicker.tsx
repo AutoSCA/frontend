@@ -1,9 +1,21 @@
 import { useEffect, useMemo, useRef } from 'react';
 import { useI18n } from '../context/I18nContext';
-import { formatScheduleTime } from '../utils/format';
 
 const WHEEL_ITEM_H = 36;
-const HOURS = Array.from({ length: 24 }, (_, idx) => idx + 1);
+const HOURS_12 = Array.from({ length: 12 }, (_, idx) => idx + 1);
+
+function splitScheduleTime(time24: number): { period: 0 | 1; hour12: number } {
+  const n = Math.max(1, Math.min(24, Math.round(Number(time24) || 9)));
+  if (n === 24) return { period: 0, hour12: 12 };
+  if (n < 12) return { period: 0, hour12: n };
+  if (n === 12) return { period: 1, hour12: 12 };
+  return { period: 1, hour12: n - 12 };
+}
+
+function combineScheduleTime(period: number, hour12: number): number {
+  if (period === 0) return hour12 === 12 ? 24 : hour12;
+  return hour12 === 12 ? 12 : hour12 + 12;
+}
 
 interface WheelColumnProps {
   id: string;
@@ -17,6 +29,8 @@ function WheelColumn({ id, items, value, resetSignal, onChange }: WheelColumnPro
   const colRef = useRef<HTMLDivElement | null>(null);
   const wheelTargetRef = useRef<number | null>(null);
   const wheelResetTimerRef = useRef<number | null>(null);
+  const onChangeRef = useRef(onChange);
+  onChangeRef.current = onChange;
   const selectedIdx = Math.max(
     0,
     items.findIndex((item) => item.value === value)
@@ -26,6 +40,7 @@ function WheelColumn({ id, items, value, resetSignal, onChange }: WheelColumnPro
   useEffect(() => {
     const col = colRef.current;
     if (!col) return;
+    wheelTargetRef.current = null;
     col.scrollTop = selectedIdx * WHEEL_ITEM_H;
   }, [resetSignal]);
 
@@ -46,7 +61,7 @@ function WheelColumn({ id, items, value, resetSignal, onChange }: WheelColumnPro
       wheelResetTimerRef.current = window.setTimeout(() => {
         wheelTargetRef.current = null;
       }, 180);
-      onChange(items[nextIdx].value);
+      onChangeRef.current(items[nextIdx].value);
       col.scrollTo({ top: nextIdx * WHEEL_ITEM_H, behavior: 'smooth' });
     };
 
@@ -55,7 +70,7 @@ function WheelColumn({ id, items, value, resetSignal, onChange }: WheelColumnPro
       col.removeEventListener('wheel', onWheel);
       if (wheelResetTimerRef.current !== null) window.clearTimeout(wheelResetTimerRef.current);
     };
-  }, [items, onChange]);
+  }, [items]);
 
   const handleScroll = () => {
     const col = colRef.current;
@@ -97,13 +112,24 @@ interface WheelPickerProps {
   onTimeChange: (time: number) => void;
 }
 
-const TIME_ITEMS = HOURS.map((h) => ({ value: h, label: formatScheduleTime(h) }));
-
 export function WheelPicker({ day, time, resetSignal, onDayChange, onTimeChange }: WheelPickerProps) {
-  const { messages } = useI18n();
+  const { messages, t } = useI18n();
+  const { period, hour12 } = splitScheduleTime(time);
+
   const dayItems = useMemo(
     () => messages.scheduler.days.map((label, idx) => ({ value: idx, label })),
     [messages.scheduler.days]
+  );
+  const periodItems = useMemo(
+    () => [
+      { value: 0, label: t('scheduler.periodAm') },
+      { value: 1, label: t('scheduler.periodPm') },
+    ],
+    [t]
+  );
+  const hourItems = useMemo(
+    () => HOURS_12.map((h) => ({ value: h, label: t('scheduler.hourUnit', { hour: h }) })),
+    [t]
   );
 
   return (
@@ -117,11 +143,18 @@ export function WheelPicker({ day, time, resetSignal, onDayChange, onTimeChange 
         onChange={onDayChange}
       />
       <WheelColumn
-        id="wheelTimeCol"
-        items={TIME_ITEMS}
-        value={time}
+        id="wheelPeriodCol"
+        items={periodItems}
+        value={period}
         resetSignal={resetSignal}
-        onChange={onTimeChange}
+        onChange={(nextPeriod) => onTimeChange(combineScheduleTime(nextPeriod, hour12))}
+      />
+      <WheelColumn
+        id="wheelTimeCol"
+        items={hourItems}
+        value={hour12}
+        resetSignal={resetSignal}
+        onChange={(nextHour12) => onTimeChange(combineScheduleTime(period, nextHour12))}
       />
     </div>
   );

@@ -4,9 +4,14 @@ import { formatCweDisplay } from '../../constants/cwe';
 import { REPORT_SEVERITY_META, REPORT_TOOL_LABELS, REPORT_TOOL_META } from '../../constants/report';
 import { useI18n } from '../../context/I18nContext';
 import { useToast } from '../../context/ToastContext';
-import type { ReportVulnerability } from '../../types';
+import type { AgentImpact, AiReportVulnerability, ReportVulnerability } from '../../types';
 import { pickRecommendedFixes } from '../../utils/format';
-import { renderReportMarkdown } from '../../utils/markdown';
+import {
+  detectCodeLanguage,
+  formatInlineReportMarkdown,
+  highlightCodeSyntax,
+  renderReportMarkdown,
+} from '../../utils/markdown';
 import { dedupeAndParseReferences } from '../../utils/references';
 import { resolveReportLanguage } from '../../utils/report';
 import {
@@ -24,7 +29,7 @@ const DRAWER_FADE_MS = 250;
 const AUTO_TRANSLATE_DEBOUNCE_MS = 160;
 
 interface VulnDetailDrawerProps {
-  vuln: ReportVulnerability | null;
+  vuln: ReportVulnerability | AiReportVulnerability | null;
   index: number;
   total: number;
   onClose: () => void;
@@ -36,7 +41,9 @@ export function VulnDetailDrawer({ vuln, index, total, onClose, onStep }: VulnDe
   const { locale, t } = useI18n();
   const [mounted, setMounted] = useState(Boolean(vuln));
   const [visible, setVisible] = useState(false);
-  const [displayVuln, setDisplayVuln] = useState<ReportVulnerability | null>(vuln);
+  const [displayVuln, setDisplayVuln] = useState<
+    ReportVulnerability | AiReportVulnerability | null
+  >(vuln);
   const [autoTranslate, setAutoTranslate] = useState<boolean>(getAutoTranslateEnabled);
   const [translating, setTranslating] = useState(false);
   const [downloadPct, setDownloadPct] = useState<number | null>(null);
@@ -292,6 +299,14 @@ export function VulnDetailDrawer({ vuln, index, total, onClose, onStep }: VulnDe
 
   const rawEco = String(active.package?.ecosystem || '').trim();
   const langInfo = rawEco ? resolveReportLanguage(rawEco, locale) : null;
+  const impact: AgentImpact | undefined = (active as Partial<AiReportVulnerability>).impact;
+  const rawChain = String(impact?.dependencyChain || '').trim();
+  const chainParts = rawChain
+    ? rawChain
+        .split(/\s*->\s*/)
+        .map((s) => s.trim())
+        .filter(Boolean)
+    : [];
 
   const handleBodyClick = async (e: MouseEvent<HTMLDivElement>) => {
     const target = e.target as HTMLElement;
@@ -459,6 +474,32 @@ export function VulnDetailDrawer({ vuln, index, total, onClose, onStep }: VulnDe
               </dd>
             </div>
 
+            {chainParts.length > 0 && (
+              <div className="cf-drawer-prop-row">
+                <dt>{t('aiVerify.detail.drawer.chainLabel')}</dt>
+                <dd>
+                  <div className="cf-drawer-chain-list">
+                    {chainParts.map((part, idx) => (
+                      <Fragment key={`${part}-${idx}`}>
+                        {idx > 0 && (
+                          <span className="cf-drawer-chain-arrow" aria-hidden="true">
+                            →
+                          </span>
+                        )}
+                        <span
+                          className={`cf-drawer-chain-node${
+                            chainParts.length > 1 && idx === chainParts.length - 1 ? ' is-leaf' : ''
+                          }`}
+                        >
+                          {part}
+                        </span>
+                      </Fragment>
+                    ))}
+                  </div>
+                </dd>
+              </div>
+            )}
+
             {langInfo && (
               <div className="cf-drawer-prop-row">
                 <dt>{t('report.drawer.props.language')}</dt>
@@ -566,6 +607,94 @@ export function VulnDetailDrawer({ vuln, index, total, onClose, onStep }: VulnDe
               </dd>
             </div>
           </dl>
+
+          {impact && (
+            <section className="cf-drawer-section cf-drawer-ai-section">
+              <div className="cf-drawer-section-title">
+                {t('aiVerify.detail.drawer.sectionImpact')}
+              </div>
+
+              <div className="cf-md">
+                {impact.summary && (
+                  <>
+                    <div className="cf-md-h">{t('aiVerify.detail.drawer.summaryLabel')}</div>
+                    <p
+                      className="cf-md-p"
+                      dangerouslySetInnerHTML={{
+                        __html: formatInlineReportMarkdown(impact.summary),
+                      }}
+                    />
+                  </>
+                )}
+
+                {impact.action && (
+                  <>
+                    <div className="cf-md-h">{t('aiVerify.detail.drawer.actionLabel')}</div>
+                    <p
+                      className="cf-md-p"
+                      dangerouslySetInnerHTML={{
+                        __html: formatInlineReportMarkdown(impact.action),
+                      }}
+                    />
+                  </>
+                )}
+
+                {impact.evidence.length > 0 && (
+                  <div className="cf-ai-ev-groups">
+                    {(['affected', 'needs_review'] as const).map((groupStatus) => {
+                        const groupItems = impact.evidence.filter(
+                          (ev) => ev.status === groupStatus
+                        );
+                        if (groupItems.length === 0) return null;
+                        const isAffected = groupStatus === 'affected';
+                        return (
+                          <div key={groupStatus} className="cf-ai-ev-group">
+                            <div className="cf-md-h cf-ai-ev-group-heading">
+                              {t(
+                                isAffected
+                                  ? 'aiVerify.detail.table.statusAffected'
+                                  : 'aiVerify.detail.table.statusNeedsReview'
+                              )}
+                            </div>
+                            <div className="cf-ai-code-list">
+                              {groupItems.map((ev, idx) => {
+                                const ext = ev.file.includes('.')
+                                  ? ev.file.slice(ev.file.lastIndexOf('.') + 1)
+                                  : '';
+                                const codeHtml = ev.code
+                                  ? highlightCodeSyntax(ev.code, detectCodeLanguage(ev.code, ext))
+                                  : '';
+                                return (
+                                  <div
+                                    key={`${ev.file}:${ev.line}:${idx}`}
+                                    className="cf-md-codeblock cf-ai-codeblock"
+                                    translate="no"
+                                  >
+                                    <div className="cf-md-codehead cf-ai-codehead">
+                                      <span className="cf-ai-codefile" title={ev.file}>
+                                        {ev.file}
+                                      </span>
+                                    </div>
+                                    {codeHtml && (
+                                      <div className="cf-ai-codebody">
+                                        <span className="cf-ai-codeline">{ev.line}</span>
+                                        <pre className="cf-md-pre cf-ai-codepre">
+                                          <code dangerouslySetInnerHTML={{ __html: codeHtml }} />
+                                        </pre>
+                                      </div>
+                                    )}
+                                  </div>
+                                );
+                              })}
+                            </div>
+                          </div>
+                        );
+                      })}
+                  </div>
+                )}
+              </div>
+            </section>
+          )}
 
           {displayedMdHtml && (
             <section className="cf-drawer-section">

@@ -9,19 +9,19 @@
 .cf-report-path-root {
   border: none;
   background: transparent;
-  padding: 0;
-  margin: 0;
+  padding: 2px 7px;
+  margin: -2px -7px;
+  border-radius: 6px;
   font-family: inherit;
   line-height: 24px;
   color: var(--kumo-subtle);
   cursor: pointer;
-  transition: color 0.15s;
+  transition: background-color 0.15s, color 0.15s;
 }
 
 .cf-report-path-root:hover {
+  background-color: var(--kumo-recessed);
   color: var(--kumo-default);
-  text-decoration: underline;
-  text-underline-offset: 3px;
 }
 
 .cf-report-path-sep {
@@ -218,8 +218,8 @@
   animation: cfReportCountReveal 0.32s ease-out 40ms both;
 }
 
-.cf-report-summary.is-revealing .cf-rpt-summary-block:nth-child(3) .cf-rpt-legend-item,
-.cf-report-summary.is-revealing .cf-rpt-summary-block:nth-child(3) .cf-rpt-lang-none {
+.cf-report-summary.is-revealing .cf-rpt-summary-block:last-child .cf-rpt-legend-item,
+.cf-report-summary.is-revealing .cf-rpt-summary-block:last-child .cf-rpt-lang-none {
   animation: cfReportCountReveal 0.32s ease-out 70ms both;
 }
 
@@ -983,6 +983,11 @@
   grid-template-columns: var(--vt-pkg-col-0, 118px) minmax(0, 1fr) var(--vt-pkg-col-2, 204px) var(--vt-pkg-col-3, 240px);
 }
 
+.cf-vuln-thead.is-ai,
+.cf-vuln-tr.is-ai {
+  grid-template-columns: var(--vt-ai-col-0, 176px) var(--vt-ai-col-1, 118px) minmax(0, 1fr) var(--vt-ai-col-3, 180px) var(--vt-ai-col-4, 210px) 24px;
+}
+
 .cf-vuln-thead {
   position: sticky;
   top: 0;
@@ -1130,6 +1135,54 @@ body.is-col-resizing .cf-vuln-tr {
   font-weight: 400;
   color: var(--kumo-subtle);
   font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+/* AI Verdict Column: label + evidence count (matches Severity column tone) */
+.cf-vt-ai-verdict {
+  display: flex;
+  align-items: baseline;
+  gap: 5px;
+  line-height: 1.25;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.cf-vt-ai-label {
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  white-space: nowrap;
+}
+
+.cf-vt-ai-label.is-affected {
+  font-weight: 600;
+  color: var(--kumo-strong);
+}
+
+.cf-vt-ai-label.is-review {
+  font-weight: 500;
+  color: var(--kumo-default);
+}
+
+.cf-vt-ai-label.is-manual {
+  font-weight: 400;
+  color: var(--kumo-subtle);
+}
+
+.cf-vt-ai-num {
+  font-size: 11.5px;
+  font-weight: 400;
+  color: var(--kumo-subtle);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.cf-vt-ai-sep {
+  font-size: 11px;
+  color: var(--kumo-placeholder);
   white-space: nowrap;
 }
 
@@ -1460,7 +1513,7 @@ body.is-col-resizing .cf-vuln-tr {
 }
 
 .cf-drawer-headline {
-  font-size: 15px;
+  font-size: 15.5px;
   font-weight: 600;
   line-height: 1.5;
   letter-spacing: -0.01em;
@@ -1604,9 +1657,133 @@ a.cf-drawer-cwe-link:hover {
 }
 
 .cf-drawer-section-title {
-  font-size: 12px;
-  font-weight: 500;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.4;
+  letter-spacing: -0.01em;
+  color: var(--kumo-strong);
+}
+
+/* AI Verification Section inside Drawer (subtle full-bleed blue tint band) */
+.cf-drawer-section.cf-drawer-ai-section {
+  margin: 0 -24px;
+  padding: 18px 24px;
+  background-color: var(--kumo-info-bg);
+  border-top: 1px solid var(--kumo-info-border);
+  border-bottom: 1px solid var(--kumo-info-border);
+}
+
+.cf-drawer-section.cf-drawer-ai-section .cf-drawer-section-title {
+  color: var(--kumo-info-title);
+}
+
+.cf-drawer-ai-section + .cf-drawer-section {
+  border-top: none;
+  padding-top: 0;
+}
+
+/* Evidence Code Blocks grouped by status (extends .cf-md-codeblock) */
+.cf-ai-ev-groups {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  margin-top: 16px;
+  padding-top: 14px;
+  border-top: 1px solid var(--kumo-info-border);
+}
+
+.cf-md > .cf-ai-ev-groups:first-child {
+  margin-top: 0;
+  padding-top: 0;
+  border-top: none;
+}
+
+.cf-ai-ev-group {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.cf-md-h.cf-ai-ev-group-heading {
+  margin: 0;
+}
+
+.cf-ai-code-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.cf-md-codeblock.cf-ai-codeblock {
+  margin: 0;
+}
+
+.cf-md-codehead.cf-ai-codehead {
+  height: 28px;
+  padding: 0 11px;
+  justify-content: flex-start;
+}
+
+.cf-ai-codefile {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 400;
   color: var(--kumo-subtle);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  min-width: 0;
+}
+
+.cf-ai-codebody {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: stretch;
+}
+
+.cf-ai-codeline {
+  min-width: 34px;
+  padding: 8px 8px 8px 10px;
+  border-right: 1px solid var(--kumo-hairline);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  line-height: 1.55;
+  text-align: right;
+  color: var(--kumo-placeholder);
+  font-variant-numeric: tabular-nums;
+  user-select: none;
+}
+
+.cf-md-pre.cf-ai-codepre {
+  font-size: 11.5px;
+  line-height: 1.55;
+  padding: 8px 12px;
+}
+
+/* Dependency Chain inside Main Spec Table */
+.cf-drawer-chain-list {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 6px;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  line-height: 1.45;
+}
+
+.cf-drawer-chain-node {
+  color: var(--kumo-subtle);
+  overflow-wrap: anywhere;
+}
+
+.cf-drawer-chain-node.is-leaf {
+  color: var(--kumo-strong);
+  font-weight: 500;
+}
+
+.cf-drawer-chain-arrow {
+  color: var(--kumo-placeholder);
+  user-select: none;
 }
 
 /* Markdown inside Drawer */
@@ -1617,9 +1794,10 @@ a.cf-drawer-cwe-link:hover {
 }
 
 .cf-md-h {
-  font-size: 13px;
+  font-size: 12.5px;
   font-weight: 600;
-  color: var(--kumo-strong);
+  line-height: 1.45;
+  color: var(--kumo-subtle);
   margin: 14px 0 6px;
 }
 

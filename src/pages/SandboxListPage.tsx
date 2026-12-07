@@ -1,7 +1,7 @@
 import { useLayoutEffect, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { CountBadge } from '../components/CountBadge';
-import { DownloadIcon, ReportDocIcon, RetryIcon, TrashIcon } from '../components/Icons';
+import { CaretRightIcon, DownloadIcon, ReportDocIcon, RetryIcon, SparkleIcon, TrashIcon } from '../components/Icons';
 import { RepoAvatar } from '../components/RepoAvatar';
 import { StatusTextSlot, StepTrack } from '../components/StepTrack';
 import { useAppData } from '../context/AppDataContext';
@@ -44,12 +44,9 @@ function SandboxSkeletonList({
             <div className="cf-row-status-col">
               <div className="cf-status-line">
                 <span className="cf-skel cf-skel-text" style={{ width: 140, height: 12 }} />
+                <span className="cf-skel cf-skel-text cf-skel-step-count" />
               </div>
-              <div className="cf-step-track">
-                {Array.from({ length: 7 }).map((__, sIdx) => (
-                  <span key={sIdx} className="cf-skel cf-skel-step" />
-                ))}
-              </div>
+              <span className="cf-skel cf-skel-step" />
             </div>
           )}
           {isCompleted ? (
@@ -59,6 +56,12 @@ function SandboxSkeletonList({
                 <span className="cf-skel cf-skel-btn" />
                 {canDownloadPdf && <span className="cf-skel cf-skel-btn" />}
                 <span className="cf-skel cf-skel-btn" />
+                {canDownloadPdf && (
+                  <>
+                    <span className="cf-row-action-sep" aria-hidden="true" />
+                    <span className="cf-skel cf-skel-btn" />
+                  </>
+                )}
               </div>
             </div>
           ) : (
@@ -78,6 +81,7 @@ function SandboxSkeletonList({
 export function SandboxListPage({ filter }: SandboxListPageProps) {
   const {
     items,
+    aiVerifyingItems,
     sandboxLoading,
     sandboxLoaded,
     sandboxRevealing,
@@ -87,6 +91,7 @@ export function SandboxListPage({ filter }: SandboxListPageProps) {
     downloadPdf,
     retrySandbox,
     removeSandbox,
+    enqueueAiVerification,
   } = useAppData();
   const { user } = useAuth();
   const canDownloadPdf = Boolean(user);
@@ -122,6 +127,10 @@ export function SandboxListPage({ filter }: SandboxListPageProps) {
       <section className="cf-sandbox-panel" id="sandbox-section">
         <div className="cf-sandbox-header">
           <div className="cf-sandbox-title-wrap">
+            <span className="cf-sandbox-heading cf-section-crumb">{t('nav.sectionSca')}</span>
+            <span className="cf-section-crumb-sep" aria-hidden="true">
+              <CaretRightIcon />
+            </span>
             <h2 className="cf-sandbox-heading" id="listHeading">
               {messages.sandbox.titles[filter]}
             </h2>
@@ -148,6 +157,9 @@ export function SandboxListPage({ filter }: SandboxListPageProps) {
               const pdfLoading = pending.has(`pdf:${uuid}`);
               const retryLoading = pending.has(`retry:${uuid}`);
               const delLoading = pending.has(`delete:${uuid}`);
+              const aiStarting = pending.has(`ai-start:${uuid}`);
+              const aiVerifying =
+                aiStarting || aiVerifyingItems.some((entry) => entry.sandbox_uuid === uuid);
 
               const rowModifier = isCompleted
                 ? ' cf-sandbox-row--simple'
@@ -212,6 +224,23 @@ export function SandboxListPage({ filter }: SandboxListPageProps) {
                       <TrashIcon />
                     </button>
                   )}
+                  {info.canPdf && canDownloadPdf && (
+                    <>
+                      <span className="cf-row-action-sep" aria-hidden="true" />
+                      <button
+                        type="button"
+                        className={`cf-kumo-btn cf-kumo-btn-sm cf-kumo-btn-icon cf-btn-ai${aiVerifying ? ' is-verifying' : ''}`}
+                        aria-busy={aiVerifying || undefined}
+                        title={t(aiVerifying ? 'sandbox.actions.aiVerifying' : 'sandbox.actions.aiVerify')}
+                        aria-label={t(aiVerifying ? 'sandbox.actions.aiVerifying' : 'sandbox.actions.aiVerify')}
+                        onClick={() => {
+                          if (!aiVerifying) void enqueueAiVerification(uuid, url);
+                        }}
+                      >
+                        <SparkleIcon className="cf-btn-icon" />
+                      </button>
+                    </>
+                  )}
                 </div>
               ) : null;
 
@@ -238,8 +267,11 @@ export function SandboxListPage({ filter }: SandboxListPageProps) {
                     <div className="cf-row-status-col">
                       <div className="cf-status-line">
                         <StatusTextSlot info={info} />
+                        <span className="cf-step-counter">
+                          {(info.group === 'failed' ? info.failedStep ?? 0 : info.step)}/7
+                        </span>
                       </div>
-                      <StepTrack uuid={uuid} info={info} />
+                      <StepTrack info={info} />
                     </div>
                   )}
 

@@ -10,6 +10,7 @@ import {
   ReportDocIcon,
   SearchIcon,
   SettingsIcon,
+  SparkleIcon,
   SpinnerIcon,
   WarningIcon,
 } from './Icons';
@@ -20,11 +21,24 @@ interface SidebarProps {
 }
 
 export function Sidebar({ collapsed, onToggleCollapse }: SidebarProps) {
-  const { counts, sandboxLoaded } = useAppData();
+  const {
+    counts,
+    aiVerifyingItems,
+    aiCompletedItems,
+    aiFailedItems,
+    sandboxLoaded,
+    agentLoaded,
+  } = useAppData();
   const { user } = useAuth();
   const { t } = useI18n();
   const location = useLocation();
   const isReportsActive = location.pathname === '/reports' || location.pathname.startsWith('/reports/');
+  const isAiVerifyingActive =
+    location.pathname === '/ai-verifying' || location.pathname.startsWith('/ai-verifying/');
+  const isAiReportsActive =
+    location.pathname === '/ai-reports' || location.pathname.startsWith('/ai-reports/');
+  const isAiFailedActive =
+    location.pathname === '/ai-failed' || location.pathname.startsWith('/ai-failed/');
   const isSettingsActive = location.pathname === '/settings' || location.pathname.startsWith('/settings/');
   const toggleMenuLabel = t(collapsed ? 'nav.expandMenu' : 'nav.collapseMenu');
 
@@ -67,6 +81,7 @@ export function Sidebar({ collapsed, onToggleCollapse }: SidebarProps) {
         </ul>
 
         <div className="cf-nav-separator" />
+        <div className="cf-nav-section-title">{t('nav.sectionSca')}</div>
 
         <ul className="cf-nav-list">
           <li>
@@ -105,6 +120,53 @@ export function Sidebar({ collapsed, onToggleCollapse }: SidebarProps) {
             </NavLink>
           </li>
         </ul>
+
+        {user && (
+          <>
+            <div className="cf-nav-separator" />
+            <div className="cf-nav-section-title">{t('nav.sectionAi')}</div>
+
+            <ul className="cf-nav-list">
+              <li>
+                <NavLink
+                  to="/ai-verifying"
+                  title={collapsed ? t('nav.aiVerifyingTooltip') : undefined}
+                  className={() =>
+                    `cf-nav-item${isAiVerifyingActive ? ' active' : ''}${
+                      aiVerifyingItems.length > 0 ? ' is-running' : ''
+                    }`
+                  }
+                >
+                  <SparkleIcon className="cf-nav-icon cf-ai-nav-icon" />
+                  <span className="cf-nav-text">{t('nav.aiVerifying')}</span>
+                  <CountBadge id="sideCountAiVerifying" value={aiVerifyingItems.length} ready={agentLoaded} delayMs={0} />
+                </NavLink>
+              </li>
+              <li>
+                <NavLink
+                  to="/ai-reports"
+                  title={collapsed ? t('nav.aiReportsTooltip') : undefined}
+                  className={() => `cf-nav-item${isAiReportsActive ? ' active' : ''}`}
+                >
+                  <ReportDocIcon className="cf-nav-icon" />
+                  <span className="cf-nav-text">{t('nav.aiReports')}</span>
+                  <CountBadge id="sideCountAiReports" value={aiCompletedItems.length} ready={agentLoaded} delayMs={55} />
+                </NavLink>
+              </li>
+              <li>
+                <NavLink
+                  to="/ai-failed"
+                  title={collapsed ? t('nav.aiFailedTooltip') : undefined}
+                  className={() => `cf-nav-item${isAiFailedActive ? ' active' : ''}`}
+                >
+                  <WarningIcon className="cf-nav-icon" />
+                  <span className="cf-nav-text">{t('nav.aiFailed')}</span>
+                  <CountBadge id="sideCountAiFailed" value={aiFailedItems.length} ready={agentLoaded} delayMs={110} />
+                </NavLink>
+              </li>
+            </ul>
+          </>
+        )}
 
         {user && (
           <>

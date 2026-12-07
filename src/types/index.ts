@@ -179,3 +179,101 @@ export interface ToastItem {
   message: string;
   visible: boolean;
 }
+
+export type AiVerifyPhase =
+  | 'queued'
+  | 'report'
+  | 'source'
+  | 'indexing'
+  | 'verifying'
+  | 'saving';
+
+export type AgentPhase = AiVerifyPhase | 'completed' | 'failed';
+
+export interface AgentJobItem {
+  sandbox_uuid: string;
+  github_url: string;
+  agent_phase: AgentPhase;
+  processed_vulns: number;
+  total_vulns: number;
+  current_vuln_id: string | null;
+  percent: number;
+  error_message: string | null;
+  created_at: number | null;
+  completed_at: number | null;
+}
+
+export interface AiVerificationQueueItem {
+  sandbox_uuid: string;
+  github_url: string;
+  phase: AiVerifyPhase;
+  processedVulns: number;
+  totalVulns: number;
+  currentVulnId: string | null;
+  percent: number;
+  created_at: number;
+}
+
+export interface AiVerifiedReportItem {
+  sandbox_uuid: string;
+  github_url: string;
+  totalVulns: number;
+  completed_at: number | null;
+}
+
+export interface AiFailedItem {
+  sandbox_uuid: string;
+  github_url: string;
+  errorMessage: string;
+  processedVulns: number;
+  totalVulns: number;
+  percent: number;
+  created_at: number | null;
+}
+
+export type AgentImpactStatus = 'affected' | 'needs_review' | 'not_affected';
+export type AgentMethod = 'static' | 'llm';
+
+export interface AgentEvidenceItem {
+  file: string;
+  line: number;
+  code: string;
+  status: 'affected' | 'needs_review';
+}
+
+export interface AgentImpact {
+  status: AgentImpactStatus;
+  method: AgentMethod;
+  affectedCount: number;
+  needsReviewCount: number;
+  dependencyChain: string;
+  summary: string;
+  evidence: AgentEvidenceItem[];
+  action: string | null;
+}
+
+export interface AiReportVulnerability extends ReportVulnerability {
+  impact: AgentImpact;
+}
+
+export interface AgentSummaryCounts {
+  total: number;
+  affected: number;
+  not_affected: number;
+  needs_review: number;
+  staticFiltered: number;
+  llmAnalyzed: number;
+}
+
+export interface AgentSummary {
+  analyzedAt: number;
+  elapsedSeconds: number;
+  model: string;
+  scannedSourceFiles: number;
+  counts: AgentSummaryCounts;
+}
+
+export interface NormalizedAiReport extends Omit<NormalizedReport, 'vulnerabilities'> {
+  agentSummary: AgentSummary;
+  vulnerabilities: AiReportVulnerability[];
+}

@@ -6,24 +6,40 @@ import {
   useMemo,
   useRef,
   useState,
-  type MutableRefObject,
   type ReactNode,
 } from 'react';
 import {
   ApiError,
+  apiDeleteAgent,
   apiDeleteSandbox,
   apiDeleteScheduler,
+  apiGetAgentList,
+  apiGetAgentReport,
+  apiGetAgentStatus,
   apiGetReport,
   apiGetReportPdf,
   apiGetSandboxList,
   apiGetSandboxStatus,
   apiGetSchedulerList,
   apiPatchScheduler,
+  apiPostAgent,
   apiPostSandbox,
   apiPostScheduler,
 } from '../api/autosca';
 import { HOURLY_REFRESH_SECOND, POLL_INTERVAL_MS } from '../constants/api';
-import type { NormalizedReport, SandboxItem, SchedulerItem } from '../types';
+import type {
+  AgentJobItem,
+  AgentPhase,
+  AiFailedItem,
+  AiVerificationQueueItem,
+  AiVerifiedReportItem,
+  AiVerifyPhase,
+  NormalizedAiReport,
+  NormalizedReport,
+  SandboxItem,
+  SchedulerItem,
+} from '../types';
+import { normalizeAiReportPayload } from '../utils/aiReport';
 import { getHttpStatusHeading, normalizeGithubUrl, parseStatus } from '../utils/format';
 import { normalizeReportPayload } from '../utils/report';
 import { useAuth } from './AuthContext';
@@ -43,31 +59,50 @@ function getHourKey(d = new Date()): string {
   return `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}-${d.getHours()}`;
 }
 
-export interface LitStepTracker {
-  prevLit: Record<string, number>;
-  litAt: Record<string, number>;
+const ACTIVE_AGENT_PHASES: ReadonlySet<AgentPhase> = new Set([
+  'queued',
+  'report',
+  'source',
+  'indexing',
+  'verifying',
+  'saving',
+]);
+
+function isActiveAgentPhase(phase: string | undefined | null): phase is AiVerifyPhase {
+  return Boolean(phase && ACTIVE_AGENT_PHASES.has(phase as AgentPhase));
 }
 
 interface AppDataContextValue {
   items: SandboxItem[];
+  aiVerifyingItems: AiVerificationQueueItem[];
+  aiCompletedItems: AiVerifiedReportItem[];
+  aiFailedItems: AiFailedItem[];
   schedulers: SchedulerItem[];
   sandboxLoading: boolean;
   sandboxLoaded: boolean;
   sandboxRevealing: boolean;
   sandboxErrorStatus: number | null;
+  agentLoading: boolean;
+  agentLoaded: boolean;
+  agentRevealing: boolean;
+  agentErrorStatus: number | null;
   schedulerLoading: boolean;
   schedulerLoaded: boolean;
   schedulerRevealing: boolean;
   schedulerErrorStatus: number | null;
   pending: Set<string>;
   counts: { running: number; completed: number; failed: number };
-  litTrackerRef: MutableRefObject<LitStepTracker>;
   loadList: (showLoading?: boolean) => Promise<SandboxItem[]>;
+  loadAgentList: (showLoading?: boolean) => Promise<AgentJobItem[]>;
   loadSchedulerList: (showLoading?: boolean) => Promise<void>;
   createSandboxFromUrl: (rawUrl: string) => Promise<boolean>;
   downloadPdf: (uuid: string) => Promise<void>;
   retrySandbox: (uuid: string) => Promise<void>;
   removeSandbox: (uuid: string) => Promise<void>;
+  enqueueAiVerification: (uuid: string, githubUrl: string) => Promise<boolean>;
+  removeAiReport: (uuid: string) => Promise<void>;
+  retryAiFailed: (uuid: string) => Promise<void>;
+  removeAiFailed: (uuid: string) => Promise<void>;
   saveScheduler: (params: {
     editingUuid: string | null;
     githubUrl: string;
@@ -79,6 +114,8 @@ interface AppDataContextValue {
   removeScheduler: (uuid: string) => Promise<void>;
   getCachedReport: (uuid: string) => NormalizedReport | undefined;
   fetchReport: (uuid: string, forceReload?: boolean) => Promise<NormalizedReport>;
+  getCachedAiReport: (uuid: string) => NormalizedAiReport | undefined;
+  fetchAiReport: (uuid: string, forceReload?: boolean) => Promise<NormalizedAiReport>;
 }
 
 const AppDataContext = createContext<AppDataContextValue | null>(null);
@@ -92,11 +129,16 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
   userRef.current = user;
 
   const [items, setItems] = useState<SandboxItem[]>([]);
+  const [agentItems, setAgentItems] = useState<AgentJobItem[]>([]);
   const [schedulers, setSchedulers] = useState<SchedulerItem[]>([]);
   const [sandboxLoading, setSandboxLoading] = useState(true);
   const [sandboxLoaded, setSandboxLoaded] = useState(false);
   const [sandboxRevealing, setSandboxRevealing] = useState(false);
   const [sandboxErrorStatus, setSandboxErrorStatus] = useState<number | null>(null);
+  const [agentLoading, setAgentLoading] = useState(false);
+  const [agentLoaded, setAgentLoaded] = useState(false);
+  const [agentRevealing, setAgentRevealing] = useState(false);
+  const [agentErrorStatus, setAgentErrorStatus] = useState<number | null>(null);
   const [schedulerLoading, setSchedulerLoading] = useState(false);
   const [schedulerLoaded, setSchedulerLoaded] = useState(false);
   const [schedulerRevealing, setSchedulerRevealing] = useState(false);
@@ -104,10 +146,13 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
   const [pending, setPending] = useState<Set<string>>(() => new Set());
 
   const sandboxRevealTimerRef = useRef<number | null>(null);
+  const agentRevealTimerRef = useRef<number | null>(null);
   const schedulerRevealTimerRef = useRef<number | null>(null);
 
   const itemsRef = useRef<SandboxItem[]>(items);
   itemsRef.current = items;
+  const agentItemsRef = useRef<AgentJobItem[]>(agentItems);
+  agentItemsRef.current = agentItems;
   const schedulersRef = useRef<SchedulerItem[]>(schedulers);
   schedulersRef.current = schedulers;
   const pendingRef = useRef<Set<string>>(pending);
@@ -115,13 +160,16 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
 
   const sandboxLoadingRef = useRef(sandboxLoading);
   sandboxLoadingRef.current = sandboxLoading;
+  const agentLoadingRef = useRef(agentLoading);
+  agentLoadingRef.current = agentLoading;
   const schedulerLoadingRef = useRef(schedulerLoading);
   schedulerLoadingRef.current = schedulerLoading;
 
   const sandboxLoadSeqRef = useRef(0);
+  const agentLoadSeqRef = useRef(0);
   const schedulerLoadSeqRef = useRef(0);
   const reportCacheRef = useRef<Map<string, NormalizedReport>>(new Map());
-  const litTrackerRef = useRef<LitStepTracker>({ prevLit: {}, litAt: {} });
+  const aiReportCacheRef = useRef<Map<string, NormalizedAiReport>>(new Map());
 
   const setPendingKey = useCallback((key: string, on: boolean) => {
     setPending((prev) => {
@@ -154,6 +202,18 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
     schedulerRevealTimerRef.current = window.setTimeout(() => {
       setSchedulerRevealing(false);
       schedulerRevealTimerRef.current = null;
+    }, 340);
+  }, []);
+
+  const triggerAgentReveal = useCallback(() => {
+    if (agentRevealTimerRef.current !== null) {
+      window.clearTimeout(agentRevealTimerRef.current);
+      agentRevealTimerRef.current = null;
+    }
+    setAgentRevealing(true);
+    agentRevealTimerRef.current = window.setTimeout(() => {
+      setAgentRevealing(false);
+      agentRevealTimerRef.current = null;
     }, 340);
   }, []);
 
@@ -319,10 +379,128 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
     }
   }, [loadList, showToast, t]);
 
+  const loadAgentList = useCallback(
+    async (showLoading = false): Promise<AgentJobItem[]> => {
+      const seq = ++agentLoadSeqRef.current;
+      if (!userRef.current) {
+        setAgentItems([]);
+        agentItemsRef.current = [];
+        setAgentErrorStatus(null);
+        setAgentLoading(false);
+        agentLoadingRef.current = false;
+        setAgentLoaded(false);
+        return [];
+      }
+      if (showLoading) {
+        if (agentRevealTimerRef.current !== null) {
+          window.clearTimeout(agentRevealTimerRef.current);
+          agentRevealTimerRef.current = null;
+        }
+        setAgentErrorStatus(null);
+        setAgentRevealing(false);
+        setAgentLoading(true);
+        agentLoadingRef.current = true;
+      }
+      try {
+        const res = await apiGetAgentList();
+        if (seq !== agentLoadSeqRef.current) return agentItemsRef.current;
+        const nextList = Array.isArray(res.data) ? res.data : [];
+        const wasLoading = agentLoadingRef.current;
+        setAgentErrorStatus(null);
+        setAgentItems(nextList);
+        agentItemsRef.current = nextList;
+        setAgentLoading(false);
+        agentLoadingRef.current = false;
+        setAgentLoaded(true);
+        if (wasLoading) triggerAgentReveal();
+        return nextList;
+      } catch (err) {
+        if (seq !== agentLoadSeqRef.current) return agentItemsRef.current;
+        const wasLoading = agentLoadingRef.current;
+        const status = err instanceof ApiError ? err.status : 503;
+        const statusHeading = getHttpStatusHeading(status);
+        if (showLoading || agentItemsRef.current.length === 0) {
+          setAgentErrorStatus(status);
+        }
+        setAgentLoading(false);
+        agentLoadingRef.current = false;
+        setAgentLoaded(true);
+        if (wasLoading) triggerAgentReveal();
+        if (!statusHeading || (!showLoading && agentItemsRef.current.length > 0)) {
+          showToast(err instanceof ApiError ? err.message : t('toast.requestError'));
+        }
+        return agentItemsRef.current;
+      }
+    },
+    [showToast, t, triggerAgentReveal]
+  );
+
+  const pollRunningAgentStatuses = useCallback(async () => {
+    if (!userRef.current) return;
+    const runningSnapshot = agentItemsRef.current.filter((item) => isActiveAgentPhase(item.agent_phase));
+    if (runningSnapshot.length === 0) return;
+
+    const authKeyAtStart = userRef.current.email;
+    try {
+      const res = await apiGetAgentStatus();
+      if (userRef.current?.email !== authKeyAtStart) return;
+
+      const activeList = Array.isArray(res.data) ? res.data : [];
+      const activeMap = new Map(activeList.map((entry) => [entry.sandbox_uuid, entry]));
+
+      let hasUpdate = false;
+      const updated = agentItemsRef.current.map((item) => {
+        const active = activeMap.get(item.sandbox_uuid);
+        if (!active) return item;
+        if (
+          item.agent_phase === active.agent_phase &&
+          Number(item.processed_vulns) === Number(active.processed_vulns) &&
+          Number(item.total_vulns) === Number(active.total_vulns) &&
+          (item.current_vuln_id ?? null) === (active.current_vuln_id ?? null) &&
+          Number(item.percent) === Number(active.percent)
+        ) {
+          return item;
+        }
+        hasUpdate = true;
+        return {
+          ...item,
+          agent_phase: active.agent_phase,
+          processed_vulns: Number(active.processed_vulns ?? 0),
+          total_vulns: Number(active.total_vulns ?? 0),
+          current_vuln_id: active.current_vuln_id ?? null,
+          percent: Number(active.percent ?? 0),
+        };
+      });
+
+      if (hasUpdate) {
+        setAgentItems(updated);
+        agentItemsRef.current = updated;
+      }
+
+      const finishedCandidates = runningSnapshot.filter((item) => !activeMap.has(item.sandbox_uuid));
+      if (finishedCandidates.length > 0) {
+        const latest = await loadAgentList(false);
+        const latestMap = new Map(latest.map((item) => [item.sandbox_uuid, item]));
+        finishedCandidates.forEach((prevItem) => {
+          const finalItem = latestMap.get(prevItem.sandbox_uuid);
+          if (!finalItem) return;
+          if (finalItem.agent_phase === 'completed') {
+            aiReportCacheRef.current.delete(finalItem.sandbox_uuid);
+            showToast(t('toast.aiVerifyCompleted', { url: finalItem.github_url || prevItem.github_url }));
+          } else if (finalItem.agent_phase === 'failed') {
+            showToast(t('toast.aiVerifyFailed', { url: finalItem.github_url || prevItem.github_url }));
+          }
+        });
+      }
+    } catch {
+      // silent poll failure
+    }
+  }, [loadAgentList, showToast, t]);
+
   const prevAuthKeyRef = useRef<string | null>(null);
   const authKey = user?.email ?? '__guest__';
 
-  // 로그인/로그아웃 전환 시 예약 목록 초기화 및 계정/게스트별 진단 목록 재조회
+  // 로그인/로그아웃 전환 시 예약·AI 목록 초기화 및 계정/게스트별 진단 목록 재조회
   useEffect(() => {
     if (!user) {
       schedulerLoadSeqRef.current += 1;
@@ -332,22 +510,42 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
       setSchedulerLoading(false);
       schedulerLoadingRef.current = false;
       setSchedulerLoaded(false);
+
+      agentLoadSeqRef.current += 1;
+      setAgentItems([]);
+      agentItemsRef.current = [];
+      aiReportCacheRef.current.clear();
+      setAgentErrorStatus(null);
+      setAgentLoading(false);
+      agentLoadingRef.current = false;
+      setAgentLoaded(false);
     }
 
     if (prevAuthKeyRef.current === null) {
       prevAuthKeyRef.current = authKey;
+      if (user) {
+        void loadAgentList(false);
+      }
       return;
     }
     if (prevAuthKeyRef.current !== authKey) {
       prevAuthKeyRef.current = authKey;
       reportCacheRef.current.clear();
+      aiReportCacheRef.current.clear();
       setItems([]);
       itemsRef.current = [];
+      setAgentItems([]);
+      agentItemsRef.current = [];
+      setAgentErrorStatus(null);
+      setAgentLoaded(false);
       setSandboxErrorStatus(null);
       setSandboxLoaded(false);
       void loadList(true);
+      if (user) {
+        void loadAgentList(false);
+      }
     }
-  }, [authKey, loadList, user]);
+  }, [authKey, loadAgentList, loadList, user]);
 
   // 초기 목록 조회 + 500ms 실행 중 상태 폴링 + 매 정시+10초 예약 실행 자동 확인
   useEffect(() => {
@@ -360,7 +558,7 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
 
     const pollTick = async () => {
       try {
-        await pollRunningStatuses();
+        await Promise.all([pollRunningStatuses(), pollRunningAgentStatuses()]);
       } finally {
         if (!cancelled) {
           pollTimer = window.setTimeout(pollTick, POLL_INTERVAL_MS);
@@ -395,9 +593,10 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
       if (pollTimer !== null) window.clearTimeout(pollTimer);
       if (hourlyTimer !== null) window.clearTimeout(hourlyTimer);
       if (sandboxRevealTimerRef.current !== null) window.clearTimeout(sandboxRevealTimerRef.current);
+      if (agentRevealTimerRef.current !== null) window.clearTimeout(agentRevealTimerRef.current);
       if (schedulerRevealTimerRef.current !== null) window.clearTimeout(schedulerRevealTimerRef.current);
     };
-  }, [loadList, pollRunningStatuses, showToast, t]);
+  }, [loadList, pollRunningAgentStatuses, pollRunningStatuses, showToast, t]);
 
   const createSandboxFromUrl = useCallback(
     async (rawUrl: string): Promise<boolean> => {
@@ -632,6 +831,181 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
     return normalized;
   }, []);
 
+  const getCachedAiReport = useCallback((uuid: string) => {
+    return aiReportCacheRef.current.get(uuid);
+  }, []);
+
+  const fetchAiReport = useCallback(
+    async (uuid: string, forceReload = false): Promise<NormalizedAiReport> => {
+      if (!forceReload) {
+        const cached = aiReportCacheRef.current.get(uuid);
+        if (cached) return cached;
+      }
+      const res = await apiGetAgentReport(uuid);
+      const aiReport = normalizeAiReportPayload(res.data, uuid, itemsRef.current);
+      aiReportCacheRef.current.set(uuid, aiReport);
+      return aiReport;
+    },
+    []
+  );
+
+  const enqueueAiVerification = useCallback(
+    async (uuid: string, githubUrl: string): Promise<boolean> => {
+      if (!userRef.current || !uuid) return false;
+      const key = `ai-start:${uuid}`;
+      if (pendingRef.current.has(key)) return false;
+
+      if (agentItemsRef.current.some((item) => item.sandbox_uuid === uuid && isActiveAgentPhase(item.agent_phase))) {
+        showToast(t('toast.aiVerifyAlreadyQueued', { url: githubUrl }));
+        return false;
+      }
+
+      setPendingKey(key, true);
+      try {
+        const res = await apiPostAgent(uuid);
+        const created: AgentJobItem = res.data ?? {
+          sandbox_uuid: uuid,
+          github_url: githubUrl,
+          agent_phase: 'queued',
+          processed_vulns: 0,
+          total_vulns: 0,
+          current_vuln_id: null,
+          percent: 0,
+          error_message: null,
+          created_at: Math.floor(Date.now() / 1000),
+          completed_at: null,
+        };
+        const nextList = [
+          ...agentItemsRef.current.filter((item) => item.sandbox_uuid !== uuid),
+          created,
+        ];
+        agentItemsRef.current = nextList;
+        setAgentItems(nextList);
+        aiReportCacheRef.current.delete(uuid);
+        showToast(t('toast.aiVerifyStarted', { url: githubUrl }));
+        return true;
+      } catch (err) {
+        if (err instanceof ApiError && err.status === 409) {
+          showToast(t('toast.aiVerifyAlreadyQueued', { url: githubUrl }));
+          void loadAgentList(false);
+        } else {
+          showToast(err instanceof ApiError ? err.message : t('toast.requestError'));
+        }
+        return false;
+      } finally {
+        setPendingKey(key, false);
+      }
+    },
+    [loadAgentList, setPendingKey, showToast, t]
+  );
+
+  const removeAiReport = useCallback(
+    async (uuid: string) => {
+      const key = `ai-delete:${uuid}`;
+      if (pendingRef.current.has(key)) return;
+      setPendingKey(key, true);
+      try {
+        await apiDeleteAgent(uuid);
+        const target = agentItemsRef.current.find((entry) => entry.sandbox_uuid === uuid);
+        const next = agentItemsRef.current.filter((entry) => entry.sandbox_uuid !== uuid);
+        agentItemsRef.current = next;
+        setAgentItems(next);
+        aiReportCacheRef.current.delete(uuid);
+        if (target) showToast(t('toast.aiReportDeleted', { url: target.github_url }));
+      } catch (err) {
+        showToast(err instanceof ApiError ? err.message : t('toast.requestError'));
+      } finally {
+        setPendingKey(key, false);
+      }
+    },
+    [setPendingKey, showToast, t]
+  );
+
+  const removeAiFailed = useCallback(
+    async (uuid: string) => {
+      const key = `ai-delete:${uuid}`;
+      if (pendingRef.current.has(key)) return;
+      setPendingKey(key, true);
+      try {
+        await apiDeleteAgent(uuid);
+        const target = agentItemsRef.current.find((entry) => entry.sandbox_uuid === uuid);
+        const next = agentItemsRef.current.filter((entry) => entry.sandbox_uuid !== uuid);
+        agentItemsRef.current = next;
+        setAgentItems(next);
+        if (target) showToast(t('toast.aiFailedDeleted', { url: target.github_url }));
+      } catch (err) {
+        showToast(err instanceof ApiError ? err.message : t('toast.requestError'));
+      } finally {
+        setPendingKey(key, false);
+      }
+    },
+    [setPendingKey, showToast, t]
+  );
+
+  const retryAiFailed = useCallback(
+    async (uuid: string) => {
+      const target = agentItemsRef.current.find((entry) => entry.sandbox_uuid === uuid);
+      if (!target) return;
+      await enqueueAiVerification(target.sandbox_uuid, target.github_url);
+    },
+    [enqueueAiVerification]
+  );
+
+  const aiVerifyingItems = useMemo<AiVerificationQueueItem[]>(
+    () =>
+      agentItems
+        .filter((item): item is AgentJobItem & { agent_phase: AiVerifyPhase } =>
+          isActiveAgentPhase(item.agent_phase)
+        )
+        .sort((a, b) => Number(a.created_at ?? 0) - Number(b.created_at ?? 0))
+        .map((item) => ({
+          sandbox_uuid: item.sandbox_uuid,
+          github_url: item.github_url,
+          phase: item.agent_phase,
+          processedVulns: Number(item.processed_vulns ?? 0),
+          totalVulns: Number(item.total_vulns ?? 0),
+          currentVulnId: item.current_vuln_id ?? null,
+          percent: Number(item.percent ?? 0),
+          created_at: Number(item.created_at ?? 0),
+        })),
+    [agentItems]
+  );
+
+  const aiCompletedItems = useMemo<AiVerifiedReportItem[]>(
+    () =>
+      agentItems
+        .filter((item) => item.agent_phase === 'completed')
+        .sort(
+          (a, b) =>
+            Number(b.completed_at ?? b.created_at ?? 0) -
+            Number(a.completed_at ?? a.created_at ?? 0)
+        )
+        .map((item) => ({
+          sandbox_uuid: item.sandbox_uuid,
+          github_url: item.github_url,
+          totalVulns: Number(item.total_vulns ?? 0),
+          completed_at: item.completed_at ?? item.created_at ?? null,
+        })),
+    [agentItems]
+  );
+
+  const aiFailedItems = useMemo<AiFailedItem[]>(
+    () =>
+      agentItems
+        .filter((item) => item.agent_phase === 'failed')
+        .sort((a, b) => Number(b.created_at ?? 0) - Number(a.created_at ?? 0))
+        .map((item) => ({
+          sandbox_uuid: item.sandbox_uuid,
+          github_url: item.github_url,
+          errorMessage: item.error_message || t('toast.aiVerifyFailed', { url: '' }).trim(),
+          processedVulns: Number(item.processed_vulns ?? 0),
+          totalVulns: Number(item.total_vulns ?? 0),
+          percent: Number(item.percent ?? 0),
+          created_at: item.created_at ?? null,
+        })),
+    [agentItems, t]
+  );
+
   const counts = useMemo(() => {
     let running = 0;
     let completed = 0;
@@ -648,38 +1022,58 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
   const value = useMemo<AppDataContextValue>(
     () => ({
       items,
+      aiVerifyingItems,
+      aiCompletedItems,
+      aiFailedItems,
       schedulers,
       sandboxLoading,
       sandboxLoaded,
       sandboxRevealing,
       sandboxErrorStatus,
+      agentLoading,
+      agentLoaded,
+      agentRevealing,
+      agentErrorStatus,
       schedulerLoading,
       schedulerLoaded,
       schedulerRevealing,
       schedulerErrorStatus,
       pending,
       counts,
-      litTrackerRef,
       loadList,
+      loadAgentList,
       loadSchedulerList,
       createSandboxFromUrl,
       downloadPdf,
       retrySandbox,
       removeSandbox,
+      enqueueAiVerification,
+      removeAiReport,
+      retryAiFailed,
+      removeAiFailed,
       saveScheduler,
       toggleSchedulerStatus,
       runSchedulerNow,
       removeScheduler,
       getCachedReport,
       fetchReport,
+      getCachedAiReport,
+      fetchAiReport,
     }),
     [
       items,
+      aiVerifyingItems,
+      aiCompletedItems,
+      aiFailedItems,
       schedulers,
       sandboxLoading,
       sandboxLoaded,
       sandboxRevealing,
       sandboxErrorStatus,
+      agentLoading,
+      agentLoaded,
+      agentRevealing,
+      agentErrorStatus,
       schedulerLoading,
       schedulerLoaded,
       schedulerRevealing,
@@ -687,17 +1081,24 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
       pending,
       counts,
       loadList,
+      loadAgentList,
       loadSchedulerList,
       createSandboxFromUrl,
       downloadPdf,
       retrySandbox,
       removeSandbox,
+      enqueueAiVerification,
+      removeAiReport,
+      retryAiFailed,
+      removeAiFailed,
       saveScheduler,
       toggleSchedulerStatus,
       runSchedulerNow,
       removeScheduler,
       getCachedReport,
       fetchReport,
+      getCachedAiReport,
+      fetchAiReport,
     ]
   );
 
