@@ -95,7 +95,7 @@ function getResponseCode(data: AuthApiEnvelope | null): string | undefined {
 }
 
 /**
- * 로그인 및 HttpOnly 세션 쿠키 발급 (POST /gachon-p-project-sca-post-auth-login)
+ * 로그인 및 HttpOnly 세션 쿠키 발급 (POST /autosca-post-auth-login)
  */
 export async function apiLogin(payload: LoginPayload): Promise<AuthUser> {
   const email = payload.email.trim().toLowerCase();
@@ -141,7 +141,7 @@ export async function apiLogin(payload: LoginPayload): Promise<AuthUser> {
 }
 
 /**
- * 현재 HttpOnly 세션 쿠키 기준 로그인 상태 복원 (GET /gachon-p-project-sca-get-auth-me)
+ * 현재 HttpOnly 세션 쿠키 기준 로그인 상태 복원 (GET /autosca-get-auth-me)
  */
 export async function apiGetMe(): Promise<AuthUser | null> {
   const res = await fetch(API_ENDPOINTS.GET_AUTH_ME, {
@@ -166,7 +166,7 @@ export async function apiGetMe(): Promise<AuthUser | null> {
 }
 
 /**
- * 서버 세션 폐기 및 HttpOnly 쿠키 삭제 (POST /gachon-p-project-sca-post-auth-logout)
+ * 서버 세션 폐기 및 HttpOnly 쿠키 삭제 (POST /autosca-post-auth-logout)
  */
 export async function apiLogout(): Promise<void> {
   const res = await fetch(API_ENDPOINTS.POST_AUTH_LOGOUT, {
@@ -186,7 +186,7 @@ export async function apiLogout(): Promise<void> {
 }
 
 /**
- * 이메일 인증번호 발송 (POST /gachon-p-project-sca-post-auth-send-code)
+ * 이메일 인증번호 발송 (POST /autosca-post-auth-send-code)
  */
 export async function apiSendVerificationCode(
   payload: SendVerificationCodePayload
@@ -222,7 +222,7 @@ export async function apiSendVerificationCode(
 }
 
 /**
- * 이메일 인증번호 검증 (POST /gachon-p-project-sca-post-auth-verify-code)
+ * 이메일 인증번호 검증 (POST /autosca-post-auth-verify-code)
  */
 export async function apiVerifyEmailCode(
   payload: VerifyEmailCodePayload
@@ -256,7 +256,7 @@ export async function apiVerifyEmailCode(
 }
 
 /**
- * 회원가입 완료 (POST /gachon-p-project-sca-post-auth-signup)
+ * 회원가입 완료 (POST /autosca-post-auth-signup)
  */
 export async function apiSignUp(payload: SignUpPayload): Promise<AuthUser> {
   const email = payload.email.trim().toLowerCase();
@@ -296,7 +296,7 @@ export async function apiSignUp(payload: SignUpPayload): Promise<AuthUser> {
 }
 
 /**
- * 비밀번호 재설정 완료 (POST /gachon-p-project-sca-post-auth-reset-password)
+ * 비밀번호 재설정 완료 (POST /autosca-post-auth-reset-password)
  */
 export async function apiResetPassword(payload: ResetPasswordPayload): Promise<void> {
   const email = payload.email.trim().toLowerCase();
@@ -324,7 +324,7 @@ export async function apiResetPassword(payload: ResetPasswordPayload): Promise<v
 }
 
 /**
- * 로그인 상태 비밀번호 변경 (POST /gachon-p-project-sca-post-auth-change-password)
+ * 로그인 상태 비밀번호 변경 (POST /autosca-post-auth-change-password)
  */
 export async function apiChangePassword(payload: ChangePasswordPayload): Promise<void> {
   const res = await fetch(API_ENDPOINTS.POST_AUTH_CHANGE_PASSWORD, {
@@ -359,7 +359,7 @@ export async function apiChangePassword(payload: ChangePasswordPayload): Promise
 }
 
 /**
- * 회원 탈퇴 및 계정·데이터 영구 삭제 (POST /gachon-p-project-sca-post-auth-delete-account)
+ * 회원 탈퇴 및 계정·데이터 영구 삭제 (POST /autosca-post-auth-delete-account)
  */
 export async function apiDeleteAccount(payload: DeleteAccountPayload): Promise<void> {
   const res = await fetch(API_ENDPOINTS.POST_AUTH_DELETE_ACCOUNT, {

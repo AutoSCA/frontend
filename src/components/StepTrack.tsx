@@ -113,8 +113,8 @@ interface StepTrackProps {
 
 export function StepTrack({ info, percent, trackTitle: customTitle }: StepTrackProps) {
   const { messages } = useI18n();
-  const stepShortTitles = messages.sandbox.stepShortTitles as Record<number, string>;
-  const stepNames = messages.sandbox.steps as Record<number, string>;
+  const stepShortTitles = messages.scanner.stepShortTitles as Record<number, string>;
+  const stepNames = messages.scanner.steps as Record<number, string>;
 
   const isCompleted = info.group === 'completed';
   const isFailed = info.group === 'failed';

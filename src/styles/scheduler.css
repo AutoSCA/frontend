@@ -34,7 +34,7 @@
 }
 
 /* Scheduler Row Layout */
-#schedulerView .cf-sandbox-row {
+#schedulerView .cf-scanner-row {
   grid-template-columns: minmax(0, 1fr) auto auto;
 }
 

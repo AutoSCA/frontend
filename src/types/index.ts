@@ -6,12 +6,34 @@ export interface AuthUser {
   role: number;
 }
 
-export type SandboxGroup = 'running' | 'completed' | 'failed';
+export type ScannerGroup = 'running' | 'completed' | 'failed';
 
-export interface SandboxItem {
-  sandbox_uuid: string;
+export interface PaginationMeta {
+  page: number;
+  limit: number;
+  total: number;
+  total_pages: number;
+  has_next: boolean;
+  has_prev: boolean;
+}
+
+export interface StatusCounts {
+  all: number;
+  running: number;
+  completed: number;
+  failed: number;
+}
+
+export interface SchedulerCounts {
+  all: number;
+  active: number;
+  inactive: number;
+}
+
+export interface ScannerItem {
+  scanner_uuid: string;
   github_url: string;
-  sandbox_status: string | number;
+  scanner_status: string | number;
   created_at?: number | string | null;
   completed_at?: number | string | null;
   [key: string]: unknown;
@@ -19,7 +41,7 @@ export interface SandboxItem {
 
 export interface StatusInfo {
   code: number;
-  group: SandboxGroup;
+  group: ScannerGroup;
   desc: string;
   step: number;
   failedStep: number | null;
@@ -137,7 +159,7 @@ export interface ReportSummaryCounts {
 
 export interface NormalizedReport {
   uuid: string;
-  generatedAt: string | null;
+  generatedAt: number | string | null;
   targetSource: string;
   targetName: string;
   isUrl: boolean;
@@ -180,6 +202,16 @@ export interface ToastItem {
   visible: boolean;
 }
 
+export type AgentProvider = 'gemini' | 'openai' | 'anthropic';
+
+export interface AgentConfig {
+  configured: boolean;
+  provider: AgentProvider | null;
+  model: string | null;
+  api_key_hint: string | null;
+  updated_at: number | null;
+}
+
 export type AiVerifyPhase =
   | 'queued'
   | 'report'
@@ -191,8 +223,10 @@ export type AiVerifyPhase =
 export type AgentPhase = AiVerifyPhase | 'completed' | 'failed';
 
 export interface AgentJobItem {
-  sandbox_uuid: string;
+  scanner_uuid: string;
   github_url: string;
+  provider?: string | null;
+  model?: string | null;
   agent_phase: AgentPhase;
   processed_vulns: number;
   total_vulns: number;
@@ -204,7 +238,7 @@ export interface AgentJobItem {
 }
 
 export interface AiVerificationQueueItem {
-  sandbox_uuid: string;
+  scanner_uuid: string;
   github_url: string;
   phase: AiVerifyPhase;
   processedVulns: number;
@@ -215,14 +249,14 @@ export interface AiVerificationQueueItem {
 }
 
 export interface AiVerifiedReportItem {
-  sandbox_uuid: string;
+  scanner_uuid: string;
   github_url: string;
   totalVulns: number;
   completed_at: number | null;
 }
 
 export interface AiFailedItem {
-  sandbox_uuid: string;
+  scanner_uuid: string;
   github_url: string;
   errorMessage: string;
   processedVulns: number;

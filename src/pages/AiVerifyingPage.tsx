@@ -1,9 +1,11 @@
-import { useEffect, useLayoutEffect } from 'react';
+import { useEffect, useLayoutEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { CountBadge } from '../components/CountBadge';
 import { CaretRightIcon } from '../components/Icons';
+import { PaginationBar } from '../components/PaginationBar';
 import { RepoAvatar } from '../components/RepoAvatar';
 import { StatusTextSlot, StepTrack } from '../components/StepTrack';
+import { LIST_PAGE_SIZE } from '../constants/api';
 import { useAppData } from '../context/AppDataContext';
 import { useAuth } from '../context/AuthContext';
 import { useI18n } from '../context/I18nContext';
@@ -15,7 +17,7 @@ function AiVerifyingSkeletonList({ count }: { count: number }) {
   return (
     <>
       {Array.from({ length: n }).map((_, idx) => (
-        <div key={idx} className="cf-sandbox-row cf-skeleton-row cf-sandbox-row--running" aria-hidden="true">
+        <div key={idx} className="cf-scanner-row cf-skeleton-row cf-scanner-row--running" aria-hidden="true">
           <div className="cf-row-main">
             <span className="cf-skel cf-skel-avatar" />
             <span className="cf-skel cf-skel-text" style={{ width: 180, height: 14 }} />
@@ -36,6 +38,8 @@ function AiVerifyingSkeletonList({ count }: { count: number }) {
 export function AiVerifyingPage() {
   const {
     aiVerifyingItems,
+    agentPagination,
+    agentCounts,
     agentLoading,
     agentLoaded,
     agentRevealing,
@@ -45,6 +49,7 @@ export function AiVerifyingPage() {
   const { user, loading: authLoading } = useAuth();
   const navigate = useNavigate();
   const { t } = useI18n();
+  const [page, setPage] = useState(1);
 
   useEffect(() => {
     if (!authLoading && !user) {
@@ -55,9 +60,9 @@ export function AiVerifyingPage() {
   useLayoutEffect(() => {
     window.scrollTo({ top: 0 });
     if (user) {
-      void loadAgentList(true);
+      void loadAgentList({ status: 'running', page, limit: LIST_PAGE_SIZE, showLoading: true });
     }
-  }, [user, loadAgentList]);
+  }, [user, page, loadAgentList]);
 
   if (!user) return null;
 
@@ -101,7 +106,6 @@ export function AiVerifyingPage() {
       };
     }
 
-    // queued / report / source / indexing: LLM 대상 건수 계산 전이므로 카운트 비움 + 바 0%
     return {
       currentStep: 0,
       percent: 0,
@@ -111,23 +115,23 @@ export function AiVerifyingPage() {
 
   return (
     <div className="cf-list-stack cf-view" id="aiVerifyingView">
-      <section className="cf-sandbox-panel" id="ai-verifying-section">
-        <div className="cf-sandbox-header">
-          <div className="cf-sandbox-title-wrap">
-            <span className="cf-sandbox-heading cf-section-crumb">{t('nav.sectionAi')}</span>
+      <section className="cf-scanner-panel" id="ai-verifying-section">
+        <div className="cf-scanner-header">
+          <div className="cf-scanner-title-wrap">
+            <span className="cf-scanner-heading cf-section-crumb">{t('nav.sectionAi')}</span>
             <span className="cf-section-crumb-sep" aria-hidden="true">
               <CaretRightIcon />
             </span>
-            <h2 className="cf-sandbox-heading">{t('aiVerify.title')}</h2>
+            <h2 className="cf-scanner-heading">{t('aiVerify.title')}</h2>
             <CountBadge
               id="aiVerifyingCountBadge"
-              value={t('common.countWithItems', { count: aiVerifyingItems.length })}
+              value={t('common.countWithItems', { count: agentCounts.running })}
               ready={agentLoaded}
             />
           </div>
         </div>
 
-        <div className="cf-sandbox-list" id="aiVerifyingListContainer">
+        <div className="cf-scanner-list" id="aiVerifyingListContainer">
           {agentLoading ? (
             <AiVerifyingSkeletonList count={aiVerifyingItems.length || 1} />
           ) : aiVerifyingItems.length === 0 ? (
@@ -148,9 +152,9 @@ export function AiVerifyingPage() {
 
               return (
                 <div
-                  key={item.sandbox_uuid}
-                  className={`cf-sandbox-row cf-sandbox-row--running${revealCls}`}
-                  data-uuid={item.sandbox_uuid}
+                  key={item.scanner_uuid}
+                  className={`cf-scanner-row cf-scanner-row--running${revealCls}`}
+                  data-uuid={item.scanner_uuid}
                   data-phase={item.phase}
                 >
                   <div className="cf-row-main">
@@ -185,6 +189,12 @@ export function AiVerifyingPage() {
             })
           )}
         </div>
+
+        <PaginationBar
+          pagination={agentPagination}
+          disabled={agentLoading}
+          onPageChange={setPage}
+        />
       </section>
     </div>
   );

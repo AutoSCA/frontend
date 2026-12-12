@@ -548,7 +548,7 @@ export const ReportTable = memo(forwardRef<ReportTableHandle, ReportTableProps>(
     return (
       <div
         ref={listRef}
-        className="cf-sandbox-list cf-report-list is-table-mode is-loading"
+        className="cf-scanner-list cf-report-list is-table-mode is-loading"
         id="reportListContainer"
       >
         <div className={`cf-vuln-thead${showAiImpact ? ' is-ai' : ''}`} role="row">
@@ -631,7 +631,7 @@ export const ReportTable = memo(forwardRef<ReportTableHandle, ReportTableProps>(
   return (
     <div
       ref={listRef}
-      className={`cf-sandbox-list cf-report-list is-table-mode${revealing ? ' is-revealing' : ''}`}
+      className={`cf-scanner-list cf-report-list is-table-mode${revealing ? ' is-revealing' : ''}`}
       id="reportListContainer"
     >
       {isPkgTab ? (

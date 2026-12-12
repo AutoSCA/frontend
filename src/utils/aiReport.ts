@@ -9,7 +9,7 @@ import type {
   AiReportVulnerability,
   NormalizedAiReport,
   ReportSeverity,
-  SandboxItem,
+  ScannerItem,
 } from '../types';
 import {
   buildReportLanguageSummary,
@@ -88,11 +88,11 @@ function normalizeImpact(raw: unknown): AgentImpact {
 export function normalizeAiReportPayload(
   rawPayload: unknown,
   uuid: string,
-  sandboxItems: SandboxItem[]
+  scannerItems: ScannerItem[]
 ): NormalizedAiReport {
   const root =
     rawPayload && typeof rawPayload === 'object' ? (rawPayload as Record<string, unknown>) : {};
-  const base = normalizeReportPayload(root, uuid, sandboxItems);
+  const base = normalizeReportPayload(root, uuid, scannerItems);
   const rawVulns = Array.isArray(root.vulnerabilities) ? root.vulnerabilities : [];
 
   const counts: AgentSummaryCounts = {

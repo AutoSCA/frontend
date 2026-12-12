@@ -11,22 +11,22 @@ import {
 import {
   ApiError,
   apiDeleteAgent,
-  apiDeleteSandbox,
+  apiDeleteScanner,
   apiDeleteScheduler,
   apiGetAgentList,
   apiGetAgentReport,
   apiGetAgentStatus,
-  apiGetReport,
-  apiGetReportPdf,
-  apiGetSandboxList,
-  apiGetSandboxStatus,
+  apiGetScannerList,
+  apiGetScannerReport,
+  apiGetScannerReportPdf,
+  apiGetScannerStatus,
   apiGetSchedulerList,
   apiPatchScheduler,
   apiPostAgent,
-  apiPostSandbox,
+  apiPostScanner,
   apiPostScheduler,
 } from '../api/autosca';
-import { HOURLY_REFRESH_SECOND, POLL_INTERVAL_MS } from '../constants/api';
+import { HOURLY_REFRESH_SECOND, LIST_PAGE_SIZE, POLL_INTERVAL_MS } from '../constants/api';
 import type {
   AgentJobItem,
   AgentPhase,
@@ -36,8 +36,12 @@ import type {
   AiVerifyPhase,
   NormalizedAiReport,
   NormalizedReport,
-  SandboxItem,
+  PaginationMeta,
+  ScannerGroup,
+  ScannerItem,
+  SchedulerCounts,
   SchedulerItem,
+  StatusCounts,
 } from '../types';
 import { normalizeAiReportPayload } from '../utils/aiReport';
 import { getHttpStatusHeading, normalizeGithubUrl, parseStatus } from '../utils/format';
@@ -72,16 +76,62 @@ function isActiveAgentPhase(phase: string | undefined | null): phase is AiVerify
   return Boolean(phase && ACTIVE_AGENT_PHASES.has(phase as AgentPhase));
 }
 
+const EMPTY_PAGINATION: PaginationMeta = {
+  page: 1,
+  limit: LIST_PAGE_SIZE,
+  total: 0,
+  total_pages: 0,
+  has_next: false,
+  has_prev: false,
+};
+
+const EMPTY_STATUS_COUNTS: StatusCounts = {
+  all: 0,
+  running: 0,
+  completed: 0,
+  failed: 0,
+};
+
+const EMPTY_SCHEDULER_COUNTS: SchedulerCounts = {
+  all: 0,
+  active: 0,
+  inactive: 0,
+};
+
+export interface LoadScannerListOptions {
+  status?: 'all' | ScannerGroup;
+  page?: number;
+  limit?: number;
+  showLoading?: boolean;
+}
+
+export interface LoadAgentListOptions {
+  status?: 'all' | ScannerGroup;
+  page?: number;
+  limit?: number;
+  showLoading?: boolean;
+}
+
+export interface LoadSchedulerListOptions {
+  page?: number;
+  limit?: number;
+  showLoading?: boolean;
+}
+
 interface AppDataContextValue {
-  items: SandboxItem[];
+  items: ScannerItem[];
+  scannerPagination: PaginationMeta;
   aiVerifyingItems: AiVerificationQueueItem[];
   aiCompletedItems: AiVerifiedReportItem[];
   aiFailedItems: AiFailedItem[];
+  activeAiUuids: Set<string>;
+  agentPagination: PaginationMeta;
   schedulers: SchedulerItem[];
-  sandboxLoading: boolean;
-  sandboxLoaded: boolean;
-  sandboxRevealing: boolean;
-  sandboxErrorStatus: number | null;
+  schedulerPagination: PaginationMeta;
+  scannerLoading: boolean;
+  scannerLoaded: boolean;
+  scannerRevealing: boolean;
+  scannerErrorStatus: number | null;
   agentLoading: boolean;
   agentLoaded: boolean;
   agentRevealing: boolean;
@@ -91,14 +141,16 @@ interface AppDataContextValue {
   schedulerRevealing: boolean;
   schedulerErrorStatus: number | null;
   pending: Set<string>;
-  counts: { running: number; completed: number; failed: number };
-  loadList: (showLoading?: boolean) => Promise<SandboxItem[]>;
-  loadAgentList: (showLoading?: boolean) => Promise<AgentJobItem[]>;
-  loadSchedulerList: (showLoading?: boolean) => Promise<void>;
-  createSandboxFromUrl: (rawUrl: string) => Promise<boolean>;
+  counts: StatusCounts;
+  agentCounts: StatusCounts;
+  schedulerCounts: SchedulerCounts;
+  loadList: (options?: LoadScannerListOptions) => Promise<ScannerItem[]>;
+  loadAgentList: (options?: LoadAgentListOptions) => Promise<AgentJobItem[]>;
+  loadSchedulerList: (options?: LoadSchedulerListOptions) => Promise<void>;
+  createScannerFromUrl: (rawUrl: string) => Promise<boolean>;
   downloadPdf: (uuid: string) => Promise<void>;
-  retrySandbox: (uuid: string) => Promise<void>;
-  removeSandbox: (uuid: string) => Promise<void>;
+  retryScanner: (uuid: string) => Promise<void>;
+  removeScanner: (uuid: string) => Promise<void>;
   enqueueAiVerification: (uuid: string, githubUrl: string) => Promise<boolean>;
   removeAiReport: (uuid: string) => Promise<void>;
   retryAiFailed: (uuid: string) => Promise<void>;
@@ -128,44 +180,85 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
   const userRef = useRef(user);
   userRef.current = user;
 
-  const [items, setItems] = useState<SandboxItem[]>([]);
+  const [items, setItems] = useState<ScannerItem[]>([]);
+  const [scannerPagination, setScannerPagination] = useState<PaginationMeta>(EMPTY_PAGINATION);
+  const [counts, setCounts] = useState<StatusCounts>(EMPTY_STATUS_COUNTS);
+
   const [agentItems, setAgentItems] = useState<AgentJobItem[]>([]);
+  const [activeAiUuids, setActiveAiUuids] = useState<Set<string>>(() => new Set());
+  const [agentPagination, setAgentPagination] = useState<PaginationMeta>(EMPTY_PAGINATION);
+  const [agentCounts, setAgentCounts] = useState<StatusCounts>(EMPTY_STATUS_COUNTS);
+
   const [schedulers, setSchedulers] = useState<SchedulerItem[]>([]);
-  const [sandboxLoading, setSandboxLoading] = useState(true);
-  const [sandboxLoaded, setSandboxLoaded] = useState(false);
-  const [sandboxRevealing, setSandboxRevealing] = useState(false);
-  const [sandboxErrorStatus, setSandboxErrorStatus] = useState<number | null>(null);
+  const [schedulerPagination, setSchedulerPagination] = useState<PaginationMeta>(EMPTY_PAGINATION);
+  const [schedulerCounts, setSchedulerCounts] = useState<SchedulerCounts>(EMPTY_SCHEDULER_COUNTS);
+
+  const [scannerLoading, setScannerLoading] = useState(true);
+  const [scannerLoaded, setScannerLoaded] = useState(false);
+  const [scannerRevealing, setScannerRevealing] = useState(false);
+  const [scannerErrorStatus, setScannerErrorStatus] = useState<number | null>(null);
+
   const [agentLoading, setAgentLoading] = useState(false);
   const [agentLoaded, setAgentLoaded] = useState(false);
   const [agentRevealing, setAgentRevealing] = useState(false);
   const [agentErrorStatus, setAgentErrorStatus] = useState<number | null>(null);
+
   const [schedulerLoading, setSchedulerLoading] = useState(false);
   const [schedulerLoaded, setSchedulerLoaded] = useState(false);
   const [schedulerRevealing, setSchedulerRevealing] = useState(false);
   const [schedulerErrorStatus, setSchedulerErrorStatus] = useState<number | null>(null);
+
   const [pending, setPending] = useState<Set<string>>(() => new Set());
 
-  const sandboxRevealTimerRef = useRef<number | null>(null);
+  const scannerRevealTimerRef = useRef<number | null>(null);
   const agentRevealTimerRef = useRef<number | null>(null);
   const schedulerRevealTimerRef = useRef<number | null>(null);
 
-  const itemsRef = useRef<SandboxItem[]>(items);
+  const itemsRef = useRef<ScannerItem[]>(items);
   itemsRef.current = items;
+  const countsRef = useRef<StatusCounts>(counts);
+  countsRef.current = counts;
+
   const agentItemsRef = useRef<AgentJobItem[]>(agentItems);
   agentItemsRef.current = agentItems;
+  const agentCountsRef = useRef<StatusCounts>(agentCounts);
+  agentCountsRef.current = agentCounts;
+  const activeAiUuidsRef = useRef<Set<string>>(activeAiUuids);
+  activeAiUuidsRef.current = activeAiUuids;
+
   const schedulersRef = useRef<SchedulerItem[]>(schedulers);
   schedulersRef.current = schedulers;
   const pendingRef = useRef<Set<string>>(pending);
   pendingRef.current = pending;
 
-  const sandboxLoadingRef = useRef(sandboxLoading);
-  sandboxLoadingRef.current = sandboxLoading;
+  const scannerLoadingRef = useRef(scannerLoading);
+  scannerLoadingRef.current = scannerLoading;
   const agentLoadingRef = useRef(agentLoading);
   agentLoadingRef.current = agentLoading;
   const schedulerLoadingRef = useRef(schedulerLoading);
   schedulerLoadingRef.current = schedulerLoading;
 
-  const sandboxLoadSeqRef = useRef(0);
+  // 마지막 조회 조건 기억 (폴링 완료/삭제/재시도 후 동일 필터·페이지 유지)
+  const scannerQueryRef = useRef<{ status: 'all' | ScannerGroup; page: number; limit: number }>({
+    status: 'all',
+    page: 1,
+    limit: LIST_PAGE_SIZE,
+  });
+  const agentQueryRef = useRef<{ status: 'all' | ScannerGroup; page: number; limit: number }>({
+    status: 'all',
+    page: 1,
+    limit: LIST_PAGE_SIZE,
+  });
+  const schedulerQueryRef = useRef<{ page: number; limit: number }>({
+    page: 1,
+    limit: LIST_PAGE_SIZE,
+  });
+
+  // 실행 중이던 작업(uuid -> github_url) 추적 (다른 페이지/탭에 있어도 완료 토스트 정확히 표시)
+  const trackedRunningScannersRef = useRef<Map<string, string>>(new Map());
+  const trackedRunningAgentsRef = useRef<Map<string, string>>(new Map());
+
+  const scannerLoadSeqRef = useRef(0);
   const agentLoadSeqRef = useRef(0);
   const schedulerLoadSeqRef = useRef(0);
   const reportCacheRef = useRef<Map<string, NormalizedReport>>(new Map());
@@ -181,15 +274,15 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
     });
   }, []);
 
-  const triggerSandboxReveal = useCallback(() => {
-    if (sandboxRevealTimerRef.current !== null) {
-      window.clearTimeout(sandboxRevealTimerRef.current);
-      sandboxRevealTimerRef.current = null;
+  const triggerScannerReveal = useCallback(() => {
+    if (scannerRevealTimerRef.current !== null) {
+      window.clearTimeout(scannerRevealTimerRef.current);
+      scannerRevealTimerRef.current = null;
     }
-    setSandboxRevealing(true);
-    sandboxRevealTimerRef.current = window.setTimeout(() => {
-      setSandboxRevealing(false);
-      sandboxRevealTimerRef.current = null;
+    setScannerRevealing(true);
+    scannerRevealTimerRef.current = window.setTimeout(() => {
+      setScannerRevealing(false);
+      scannerRevealTimerRef.current = null;
     }, 340);
   }, []);
 
@@ -218,64 +311,109 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const loadList = useCallback(
-    async (showLoading = false): Promise<SandboxItem[]> => {
-      const seq = ++sandboxLoadSeqRef.current;
+    async (options: LoadScannerListOptions = {}): Promise<ScannerItem[]> => {
+      const seq = ++scannerLoadSeqRef.current;
+      const status = options.status ?? scannerQueryRef.current.status;
+      const page = options.page ?? scannerQueryRef.current.page;
+      const limit = options.limit ?? scannerQueryRef.current.limit;
+      const showLoading = Boolean(options.showLoading);
+      scannerQueryRef.current = { status, page, limit };
+
       if (showLoading) {
-        if (sandboxRevealTimerRef.current !== null) {
-          window.clearTimeout(sandboxRevealTimerRef.current);
-          sandboxRevealTimerRef.current = null;
+        if (scannerRevealTimerRef.current !== null) {
+          window.clearTimeout(scannerRevealTimerRef.current);
+          scannerRevealTimerRef.current = null;
         }
-        setSandboxErrorStatus(null);
-        setSandboxRevealing(false);
-        setSandboxLoading(true);
-        sandboxLoadingRef.current = true;
+        setScannerErrorStatus(null);
+        setScannerRevealing(false);
+        setScannerLoading(true);
+        scannerLoadingRef.current = true;
       }
       try {
-        const res = await apiGetSandboxList(Boolean(userRef.current));
-        if (seq !== sandboxLoadSeqRef.current) return itemsRef.current;
+        const res = await apiGetScannerList(Boolean(userRef.current), { status, page, limit });
+        if (seq !== scannerLoadSeqRef.current) return itemsRef.current;
         const nextItems = Array.isArray(res.data) ? res.data : [];
-        const wasLoading = sandboxLoadingRef.current;
-        setSandboxErrorStatus(null);
+        const nextPagination = res.pagination ?? {
+          page,
+          limit,
+          total: nextItems.length,
+          total_pages: nextItems.length > 0 ? 1 : 0,
+          has_next: false,
+          has_prev: false,
+        };
+        const nextCounts: StatusCounts = res.counts ?? {
+          all: nextItems.length,
+          running: nextItems.filter((i) => parseStatus(i.scanner_status).group === 'running').length,
+          completed: nextItems.filter((i) => parseStatus(i.scanner_status).group === 'completed').length,
+          failed: nextItems.filter((i) => parseStatus(i.scanner_status).group === 'failed').length,
+        };
+
+        // 진행 중인 항목 URL 스냅샷 갱신
+        nextItems.forEach((item) => {
+          if (parseStatus(item.scanner_status).group === 'running') {
+            trackedRunningScannersRef.current.set(item.scanner_uuid, item.github_url || '');
+          } else {
+            trackedRunningScannersRef.current.delete(item.scanner_uuid);
+          }
+        });
+        if (nextCounts.running === 0) {
+          trackedRunningScannersRef.current.clear();
+        }
+
+        const wasLoading = scannerLoadingRef.current;
+        setScannerErrorStatus(null);
         setItems(nextItems);
         itemsRef.current = nextItems;
-        setSandboxLoading(false);
-        sandboxLoadingRef.current = false;
-        setSandboxLoaded(true);
-        if (wasLoading) triggerSandboxReveal();
+        setScannerPagination(nextPagination);
+        scannerQueryRef.current = { status, page: nextPagination.page, limit: nextPagination.limit };
+        setCounts(nextCounts);
+        countsRef.current = nextCounts;
+        setScannerLoading(false);
+        scannerLoadingRef.current = false;
+        setScannerLoaded(true);
+        if (wasLoading) triggerScannerReveal();
         return nextItems;
       } catch (err) {
-        if (seq !== sandboxLoadSeqRef.current) return itemsRef.current;
-        const wasLoading = sandboxLoadingRef.current;
-        const status = err instanceof ApiError ? err.status : 503;
-        const statusHeading = getHttpStatusHeading(status);
+        if (seq !== scannerLoadSeqRef.current) return itemsRef.current;
+        const wasLoading = scannerLoadingRef.current;
+        const errStatus = err instanceof ApiError ? err.status : 503;
+        const statusHeading = getHttpStatusHeading(errStatus);
         if (showLoading || itemsRef.current.length === 0) {
-          setSandboxErrorStatus(status);
+          setScannerErrorStatus(errStatus);
         }
-        setSandboxLoading(false);
-        sandboxLoadingRef.current = false;
-        setSandboxLoaded(true);
-        if (wasLoading) triggerSandboxReveal();
+        setScannerLoading(false);
+        scannerLoadingRef.current = false;
+        setScannerLoaded(true);
+        if (wasLoading) triggerScannerReveal();
         if (!statusHeading || (!showLoading && itemsRef.current.length > 0)) {
           showToast(err instanceof ApiError ? err.message : t('toast.requestError'));
         }
         return itemsRef.current;
       }
     },
-    [showToast, t, triggerSandboxReveal]
+    [showToast, t, triggerScannerReveal]
   );
 
   const loadSchedulerList = useCallback(
-    async (showLoading = false) => {
+    async (options: LoadSchedulerListOptions = {}) => {
       const seq = ++schedulerLoadSeqRef.current;
       if (!userRef.current) {
         setSchedulers([]);
         schedulersRef.current = [];
+        setSchedulerPagination(EMPTY_PAGINATION);
+        setSchedulerCounts(EMPTY_SCHEDULER_COUNTS);
         setSchedulerErrorStatus(null);
         setSchedulerLoading(false);
         schedulerLoadingRef.current = false;
         setSchedulerLoaded(false);
         return;
       }
+
+      const page = options.page ?? schedulerQueryRef.current.page;
+      const limit = options.limit ?? schedulerQueryRef.current.limit;
+      const showLoading = Boolean(options.showLoading);
+      schedulerQueryRef.current = { page, limit };
+
       if (showLoading) {
         if (schedulerRevealTimerRef.current !== null) {
           window.clearTimeout(schedulerRevealTimerRef.current);
@@ -287,13 +425,30 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
         schedulerLoadingRef.current = true;
       }
       try {
-        const res = await apiGetSchedulerList();
+        const res = await apiGetSchedulerList({ status: 'all', page, limit });
         if (seq !== schedulerLoadSeqRef.current) return;
         const nextList = Array.isArray(res.data) ? res.data : [];
+        const nextPagination = res.pagination ?? {
+          page,
+          limit,
+          total: nextList.length,
+          total_pages: nextList.length > 0 ? 1 : 0,
+          has_next: false,
+          has_prev: false,
+        };
+        const nextCounts: SchedulerCounts = res.counts ?? {
+          all: nextList.length,
+          active: nextList.filter((s) => Number(s.scheduler_status) === 1).length,
+          inactive: nextList.filter((s) => Number(s.scheduler_status) !== 1).length,
+        };
+
         const wasLoading = schedulerLoadingRef.current;
         setSchedulerErrorStatus(null);
         setSchedulers(nextList);
         schedulersRef.current = nextList;
+        setSchedulerPagination(nextPagination);
+        schedulerQueryRef.current = { page: nextPagination.page, limit: nextPagination.limit };
+        setSchedulerCounts(nextCounts);
         setSchedulerLoading(false);
         schedulerLoadingRef.current = false;
         setSchedulerLoaded(true);
@@ -318,79 +473,31 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
     [showToast, t, triggerSchedulerReveal]
   );
 
-  const pollRunningStatuses = useCallback(async () => {
-    const runningSnapshot = itemsRef.current.filter((i) => {
-      const n = Number(i.sandbox_status);
-      return !Number.isNaN(n) && n >= 0 && n < 7;
-    });
-    if (runningSnapshot.length === 0) return;
-
-    const authKeyAtStart = userRef.current?.email ?? '__guest__';
-    try {
-      const res = await apiGetSandboxStatus(Boolean(userRef.current));
-      if ((userRef.current?.email ?? '__guest__') !== authKeyAtStart) return;
-
-      const activeList = Array.isArray(res.data) ? res.data : [];
-      const activeMap = new Map(activeList.map((s) => [s.sandbox_uuid, s]));
-
-      let hasStatusUpdate = false;
-      const updated = itemsRef.current.map((item) => {
-        const active = activeMap.get(item.sandbox_uuid);
-        if (!active) return item;
-        const nextStatus = String(active.sandbox_status ?? '');
-        const nextCreatedAt = active.created_at ?? item.created_at;
-        if (String(item.sandbox_status) === nextStatus && item.created_at === nextCreatedAt) {
-          return item;
-        }
-        hasStatusUpdate = true;
-        return {
-          ...item,
-          sandbox_status: nextStatus,
-          ...(nextCreatedAt !== undefined ? { created_at: nextCreatedAt } : {}),
-        };
-      });
-
-      if (hasStatusUpdate) {
-        setItems(updated);
-        itemsRef.current = updated;
-      }
-
-      const finishedCandidates = runningSnapshot.filter((item) => !activeMap.has(item.sandbox_uuid));
-      const existingUuids = new Set(itemsRef.current.map((i) => i.sandbox_uuid));
-      const hasNewRunning = activeList.some((s) => !existingUuids.has(s.sandbox_uuid));
-
-      if (finishedCandidates.length > 0 || hasNewRunning) {
-        const latest = await loadList(false);
-        if ((userRef.current?.email ?? '__guest__') !== authKeyAtStart) return;
-        const latestMap = new Map(latest.map((i) => [i.sandbox_uuid, i]));
-        finishedCandidates.forEach((prevItem) => {
-          const finalItem = latestMap.get(prevItem.sandbox_uuid);
-          if (!finalItem) return;
-          const nextGroup = parseStatus(finalItem.sandbox_status).group;
-          if (nextGroup === 'completed') {
-            showToast(t('toast.scanCompleted', { url: finalItem.github_url || prevItem.github_url }));
-          } else if (nextGroup === 'failed') {
-            showToast(t('toast.scanFailed', { url: finalItem.github_url || prevItem.github_url }));
-          }
-        });
-      }
-    } catch {
-      // silent poll failure
-    }
-  }, [loadList, showToast, t]);
-
   const loadAgentList = useCallback(
-    async (showLoading = false): Promise<AgentJobItem[]> => {
+    async (options: LoadAgentListOptions = {}): Promise<AgentJobItem[]> => {
       const seq = ++agentLoadSeqRef.current;
       if (!userRef.current) {
         setAgentItems([]);
         agentItemsRef.current = [];
+        setActiveAiUuids(new Set());
+        activeAiUuidsRef.current = new Set();
+        setAgentPagination(EMPTY_PAGINATION);
+        setAgentCounts(EMPTY_STATUS_COUNTS);
+        agentCountsRef.current = EMPTY_STATUS_COUNTS;
+        trackedRunningAgentsRef.current.clear();
         setAgentErrorStatus(null);
         setAgentLoading(false);
         agentLoadingRef.current = false;
         setAgentLoaded(false);
         return [];
       }
+
+      const status = options.status ?? agentQueryRef.current.status;
+      const page = options.page ?? agentQueryRef.current.page;
+      const limit = options.limit ?? agentQueryRef.current.limit;
+      const showLoading = Boolean(options.showLoading);
+      agentQueryRef.current = { status, page, limit };
+
       if (showLoading) {
         if (agentRevealTimerRef.current !== null) {
           window.clearTimeout(agentRevealTimerRef.current);
@@ -402,13 +509,49 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
         agentLoadingRef.current = true;
       }
       try {
-        const res = await apiGetAgentList();
+        const res = await apiGetAgentList({ status, page, limit });
         if (seq !== agentLoadSeqRef.current) return agentItemsRef.current;
         const nextList = Array.isArray(res.data) ? res.data : [];
+        const nextPagination = res.pagination ?? {
+          page,
+          limit,
+          total: nextList.length,
+          total_pages: nextList.length > 0 ? 1 : 0,
+          has_next: false,
+          has_prev: false,
+        };
+        const nextCounts: StatusCounts = res.counts ?? {
+          all: nextList.length,
+          running: nextList.filter((i) => isActiveAgentPhase(i.agent_phase)).length,
+          completed: nextList.filter((i) => i.agent_phase === 'completed').length,
+          failed: nextList.filter((i) => i.agent_phase === 'failed').length,
+        };
+
+        const nextActiveSet = new Set(activeAiUuidsRef.current);
+        nextList.forEach((item) => {
+          if (isActiveAgentPhase(item.agent_phase)) {
+            nextActiveSet.add(item.scanner_uuid);
+            trackedRunningAgentsRef.current.set(item.scanner_uuid, item.github_url || '');
+          } else {
+            nextActiveSet.delete(item.scanner_uuid);
+            trackedRunningAgentsRef.current.delete(item.scanner_uuid);
+          }
+        });
+        if (nextCounts.running === 0) {
+          nextActiveSet.clear();
+          trackedRunningAgentsRef.current.clear();
+        }
+        setActiveAiUuids(nextActiveSet);
+        activeAiUuidsRef.current = nextActiveSet;
+
         const wasLoading = agentLoadingRef.current;
         setAgentErrorStatus(null);
         setAgentItems(nextList);
         agentItemsRef.current = nextList;
+        setAgentPagination(nextPagination);
+        agentQueryRef.current = { status, page: nextPagination.page, limit: nextPagination.limit };
+        setAgentCounts(nextCounts);
+        agentCountsRef.current = nextCounts;
         setAgentLoading(false);
         agentLoadingRef.current = false;
         setAgentLoaded(true);
@@ -417,10 +560,10 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
       } catch (err) {
         if (seq !== agentLoadSeqRef.current) return agentItemsRef.current;
         const wasLoading = agentLoadingRef.current;
-        const status = err instanceof ApiError ? err.status : 503;
-        const statusHeading = getHttpStatusHeading(status);
+        const errStatus = err instanceof ApiError ? err.status : 503;
+        const statusHeading = getHttpStatusHeading(errStatus);
         if (showLoading || agentItemsRef.current.length === 0) {
-          setAgentErrorStatus(status);
+          setAgentErrorStatus(errStatus);
         }
         setAgentLoading(false);
         agentLoadingRef.current = false;
@@ -435,10 +578,109 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
     [showToast, t, triggerAgentReveal]
   );
 
+  const pollRunningStatuses = useCallback(async () => {
+    const hasRunning =
+      countsRef.current.running > 0 ||
+      trackedRunningScannersRef.current.size > 0 ||
+      itemsRef.current.some((i) => parseStatus(i.scanner_status).group === 'running');
+    if (!hasRunning) return;
+
+    const authKeyAtStart = userRef.current?.email ?? '__guest__';
+    try {
+      const res = await apiGetScannerStatus(Boolean(userRef.current));
+      if ((userRef.current?.email ?? '__guest__') !== authKeyAtStart) return;
+
+      const activeList = Array.isArray(res.data) ? res.data : [];
+      const activeMap = new Map(activeList.map((s) => [s.scanner_uuid, s]));
+
+      let hasStatusUpdate = false;
+      const updated = itemsRef.current.map((item) => {
+        const active = activeMap.get(item.scanner_uuid);
+        if (!active) return item;
+        const nextStatus = String(active.scanner_status ?? '');
+        const nextCreatedAt = active.created_at ?? item.created_at;
+        if (String(item.scanner_status) === nextStatus && item.created_at === nextCreatedAt) {
+          return item;
+        }
+        hasStatusUpdate = true;
+        return {
+          ...item,
+          scanner_status: nextStatus,
+          ...(nextCreatedAt !== undefined ? { created_at: nextCreatedAt } : {}),
+        };
+      });
+
+      if (hasStatusUpdate) {
+        setItems(updated);
+        itemsRef.current = updated;
+      }
+
+      // 추적 중이던 진행 작업 중 완료/실패로 목록에서 빠진 항목 감지
+      const prevTracked = new Map(trackedRunningScannersRef.current);
+      itemsRef.current.forEach((i) => {
+        if (parseStatus(i.scanner_status).group === 'running' && !prevTracked.has(i.scanner_uuid)) {
+          prevTracked.set(i.scanner_uuid, i.github_url || '');
+        }
+      });
+
+      const finishedUuids: Array<{ uuid: string; url: string }> = [];
+      prevTracked.forEach((url, uuid) => {
+        if (!activeMap.has(uuid)) {
+          finishedUuids.push({ uuid, url });
+          trackedRunningScannersRef.current.delete(uuid);
+        }
+      });
+
+      const countChanged = activeList.length !== countsRef.current.running;
+      if (finishedUuids.length > 0 || countChanged) {
+        // 완료된 항목의 최종 상태를 확인해 토스트 표시 + 현재 페이지 새로고침
+        await loadList({ showLoading: false });
+        if ((userRef.current?.email ?? '__guest__') !== authKeyAtStart) return;
+
+        if (finishedUuids.length > 0) {
+          // 현재 보고 있는 탭에 최종 항목이 없을 수 있으므로 완료/실패 여부 조회
+          let lookupMap = new Map(itemsRef.current.map((i) => [i.scanner_uuid, i]));
+          const missing = finishedUuids.some(({ uuid }) => !lookupMap.has(uuid));
+          if (missing) {
+            try {
+              const recentRes = await apiGetScannerList(Boolean(userRef.current), {
+                status: 'all',
+                page: 1,
+                limit: 30,
+              });
+              if ((userRef.current?.email ?? '__guest__') !== authKeyAtStart) return;
+              if (Array.isArray(recentRes.data)) {
+                lookupMap = new Map(recentRes.data.map((i) => [i.scanner_uuid, i]));
+              }
+            } catch {
+              // ignore toast lookup error
+            }
+          }
+
+          finishedUuids.forEach(({ uuid, url }) => {
+            const finalItem = lookupMap.get(uuid);
+            if (!finalItem) return;
+            const nextGroup = parseStatus(finalItem.scanner_status).group;
+            if (nextGroup === 'completed') {
+              showToast(t('toast.scanCompleted', { url: finalItem.github_url || url }));
+            } else if (nextGroup === 'failed') {
+              showToast(t('toast.scanFailed', { url: finalItem.github_url || url }));
+            }
+          });
+        }
+      }
+    } catch {
+      // silent poll failure
+    }
+  }, [loadList, showToast, t]);
+
   const pollRunningAgentStatuses = useCallback(async () => {
     if (!userRef.current) return;
-    const runningSnapshot = agentItemsRef.current.filter((item) => isActiveAgentPhase(item.agent_phase));
-    if (runningSnapshot.length === 0) return;
+    const hasRunning =
+      agentCountsRef.current.running > 0 ||
+      trackedRunningAgentsRef.current.size > 0 ||
+      activeAiUuidsRef.current.size > 0;
+    if (!hasRunning) return;
 
     const authKeyAtStart = userRef.current.email;
     try {
@@ -446,11 +688,24 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
       if (userRef.current?.email !== authKeyAtStart) return;
 
       const activeList = Array.isArray(res.data) ? res.data : [];
-      const activeMap = new Map(activeList.map((entry) => [entry.sandbox_uuid, entry]));
+      const activeMap = new Map(activeList.map((entry) => [entry.scanner_uuid, entry]));
+
+      // activeAiUuids 동기화
+      const nextActiveUuids = new Set(activeList.map((entry) => entry.scanner_uuid));
+      activeList.forEach((entry) => {
+        trackedRunningAgentsRef.current.set(entry.scanner_uuid, entry.github_url || '');
+      });
+      if (
+        nextActiveUuids.size !== activeAiUuidsRef.current.size ||
+        [...nextActiveUuids].some((id) => !activeAiUuidsRef.current.has(id))
+      ) {
+        setActiveAiUuids(nextActiveUuids);
+        activeAiUuidsRef.current = nextActiveUuids;
+      }
 
       let hasUpdate = false;
       const updated = agentItemsRef.current.map((item) => {
-        const active = activeMap.get(item.sandbox_uuid);
+        const active = activeMap.get(item.scanner_uuid);
         if (!active) return item;
         if (
           item.agent_phase === active.agent_phase &&
@@ -477,20 +732,45 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
         agentItemsRef.current = updated;
       }
 
-      const finishedCandidates = runningSnapshot.filter((item) => !activeMap.has(item.sandbox_uuid));
-      if (finishedCandidates.length > 0) {
-        const latest = await loadAgentList(false);
-        const latestMap = new Map(latest.map((item) => [item.sandbox_uuid, item]));
-        finishedCandidates.forEach((prevItem) => {
-          const finalItem = latestMap.get(prevItem.sandbox_uuid);
-          if (!finalItem) return;
-          if (finalItem.agent_phase === 'completed') {
-            aiReportCacheRef.current.delete(finalItem.sandbox_uuid);
-            showToast(t('toast.aiVerifyCompleted', { url: finalItem.github_url || prevItem.github_url }));
-          } else if (finalItem.agent_phase === 'failed') {
-            showToast(t('toast.aiVerifyFailed', { url: finalItem.github_url || prevItem.github_url }));
+      const finishedUuids: Array<{ uuid: string; url: string }> = [];
+      trackedRunningAgentsRef.current.forEach((url, uuid) => {
+        if (!activeMap.has(uuid)) {
+          finishedUuids.push({ uuid, url });
+          trackedRunningAgentsRef.current.delete(uuid);
+        }
+      });
+
+      const countChanged = activeList.length !== agentCountsRef.current.running;
+      if (finishedUuids.length > 0 || countChanged) {
+        await loadAgentList({ showLoading: false });
+        if (userRef.current?.email !== authKeyAtStart) return;
+
+        if (finishedUuids.length > 0) {
+          let lookupMap = new Map(agentItemsRef.current.map((item) => [item.scanner_uuid, item]));
+          const missing = finishedUuids.some(({ uuid }) => !lookupMap.has(uuid));
+          if (missing) {
+            try {
+              const recentRes = await apiGetAgentList({ status: 'all', page: 1, limit: 30 });
+              if (userRef.current?.email !== authKeyAtStart) return;
+              if (Array.isArray(recentRes.data)) {
+                lookupMap = new Map(recentRes.data.map((i) => [i.scanner_uuid, i]));
+              }
+            } catch {
+              // ignore toast lookup error
+            }
           }
-        });
+
+          finishedUuids.forEach(({ uuid, url }) => {
+            const finalItem = lookupMap.get(uuid);
+            if (!finalItem) return;
+            if (finalItem.agent_phase === 'completed') {
+              aiReportCacheRef.current.delete(finalItem.scanner_uuid);
+              showToast(t('toast.aiVerifyCompleted', { url: finalItem.github_url || url }));
+            } else if (finalItem.agent_phase === 'failed') {
+              showToast(t('toast.aiVerifyFailed', { url: finalItem.github_url || url }));
+            }
+          });
+        }
       }
     } catch {
       // silent poll failure
@@ -506,6 +786,8 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
       schedulerLoadSeqRef.current += 1;
       setSchedulers([]);
       schedulersRef.current = [];
+      setSchedulerPagination(EMPTY_PAGINATION);
+      setSchedulerCounts(EMPTY_SCHEDULER_COUNTS);
       setSchedulerErrorStatus(null);
       setSchedulerLoading(false);
       schedulerLoadingRef.current = false;
@@ -514,6 +796,12 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
       agentLoadSeqRef.current += 1;
       setAgentItems([]);
       agentItemsRef.current = [];
+      setActiveAiUuids(new Set());
+      activeAiUuidsRef.current = new Set();
+      setAgentPagination(EMPTY_PAGINATION);
+      setAgentCounts(EMPTY_STATUS_COUNTS);
+      agentCountsRef.current = EMPTY_STATUS_COUNTS;
+      trackedRunningAgentsRef.current.clear();
       aiReportCacheRef.current.clear();
       setAgentErrorStatus(null);
       setAgentLoading(false);
@@ -524,7 +812,7 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
     if (prevAuthKeyRef.current === null) {
       prevAuthKeyRef.current = authKey;
       if (user) {
-        void loadAgentList(false);
+        void loadAgentList({ status: 'all', page: 1, showLoading: false });
       }
       return;
     }
@@ -532,24 +820,34 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
       prevAuthKeyRef.current = authKey;
       reportCacheRef.current.clear();
       aiReportCacheRef.current.clear();
+      trackedRunningScannersRef.current.clear();
+      trackedRunningAgentsRef.current.clear();
       setItems([]);
       itemsRef.current = [];
+      setScannerPagination(EMPTY_PAGINATION);
+      setCounts(EMPTY_STATUS_COUNTS);
+      countsRef.current = EMPTY_STATUS_COUNTS;
       setAgentItems([]);
       agentItemsRef.current = [];
+      setActiveAiUuids(new Set());
+      activeAiUuidsRef.current = new Set();
+      setAgentPagination(EMPTY_PAGINATION);
+      setAgentCounts(EMPTY_STATUS_COUNTS);
+      agentCountsRef.current = EMPTY_STATUS_COUNTS;
       setAgentErrorStatus(null);
       setAgentLoaded(false);
-      setSandboxErrorStatus(null);
-      setSandboxLoaded(false);
-      void loadList(true);
+      setScannerErrorStatus(null);
+      setScannerLoaded(false);
+      void loadList({ status: 'all', page: 1, showLoading: true });
       if (user) {
-        void loadAgentList(false);
+        void loadAgentList({ status: 'all', page: 1, showLoading: false });
       }
     }
   }, [authKey, loadAgentList, loadList, user]);
 
   // 초기 목록 조회 + 500ms 실행 중 상태 폴링 + 매 정시+10초 예약 실행 자동 확인
   useEffect(() => {
-    void loadList(false);
+    void loadList({ status: 'all', page: 1, showLoading: false });
 
     let cancelled = false;
     let pollTimer: number | null = null;
@@ -574,10 +872,10 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
         const hourKey = getHourKey();
         if (lastRefreshedHour !== hourKey) {
           lastRefreshedHour = hourKey;
-          const prevUuids = new Set(itemsRef.current.map((i) => i.sandbox_uuid));
-          const latest = await loadList(false);
+          const prevTracked = new Set(trackedRunningScannersRef.current.keys());
+          const latest = await loadList({ showLoading: false });
           const addedRunning = latest.filter(
-            (i) => !prevUuids.has(i.sandbox_uuid) && parseStatus(i.sandbox_status).group === 'running'
+            (i) => !prevTracked.has(i.scanner_uuid) && parseStatus(i.scanner_status).group === 'running'
           );
           addedRunning.forEach((item) => {
             showToast(t('toast.scheduledScanStarted', { url: item.github_url }));
@@ -592,17 +890,25 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
       cancelled = true;
       if (pollTimer !== null) window.clearTimeout(pollTimer);
       if (hourlyTimer !== null) window.clearTimeout(hourlyTimer);
-      if (sandboxRevealTimerRef.current !== null) window.clearTimeout(sandboxRevealTimerRef.current);
+      if (scannerRevealTimerRef.current !== null) window.clearTimeout(scannerRevealTimerRef.current);
       if (agentRevealTimerRef.current !== null) window.clearTimeout(agentRevealTimerRef.current);
       if (schedulerRevealTimerRef.current !== null) window.clearTimeout(schedulerRevealTimerRef.current);
     };
   }, [loadList, pollRunningAgentStatuses, pollRunningStatuses, showToast, t]);
 
-  const createSandboxFromUrl = useCallback(
+  const createScannerFromUrl = useCallback(
     async (rawUrl: string): Promise<boolean> => {
       if (!rawUrl || !rawUrl.trim()) return false;
       try {
-        await apiPostSandbox(rawUrl, Boolean(userRef.current));
+        const res = await apiPostScanner(rawUrl, Boolean(userRef.current));
+        if (res.scanner_uuid) {
+          trackedRunningScannersRef.current.set(res.scanner_uuid, normalizeGithubUrl(rawUrl));
+        }
+        setCounts((prev) => {
+          const next = { ...prev, all: prev.all + 1, running: prev.running + 1 };
+          countsRef.current = next;
+          return next;
+        });
         showToast(t('toast.scanCreated', { url: rawUrl.trim() }));
         return true;
       } catch (err) {
@@ -620,7 +926,7 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
       if (pendingRef.current.has(key)) return;
       setPendingKey(key, true);
       try {
-        const res = await apiGetReportPdf(uuid);
+        const res = await apiGetScannerReportPdf(uuid);
         if (res.download_url) {
           const a = document.createElement('a');
           a.href = res.download_url;
@@ -638,25 +944,23 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
     [setPendingKey, showToast, t]
   );
 
-  const retrySandbox = useCallback(
+  const retryScanner = useCallback(
     async (uuid: string) => {
       const key = `retry:${uuid}`;
       if (pendingRef.current.has(key)) return;
-      const target = itemsRef.current.find((i) => i.sandbox_uuid === uuid);
+      const target = itemsRef.current.find((i) => i.scanner_uuid === uuid);
       if (!target || !target.github_url) return;
 
       setPendingKey(key, true);
       try {
         const isAuthenticated = Boolean(userRef.current);
-        await apiPostSandbox(target.github_url, isAuthenticated);
-        await apiDeleteSandbox(uuid, isAuthenticated);
-        setItems((prev) => {
-          const next = prev.filter((i) => i.sandbox_uuid !== uuid);
-          itemsRef.current = next;
-          return next;
-        });
+        const created = await apiPostScanner(target.github_url, isAuthenticated);
+        if (created.scanner_uuid) {
+          trackedRunningScannersRef.current.set(created.scanner_uuid, target.github_url);
+        }
+        await apiDeleteScanner(uuid, isAuthenticated);
         showToast(t('toast.scanRetried', { url: target.github_url }));
-        await loadList(false);
+        await loadList({ showLoading: false });
       } catch (err) {
         showToast(err instanceof ApiError ? err.message : t('toast.requestError'));
       } finally {
@@ -666,33 +970,33 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
     [loadList, setPendingKey, showToast, t]
   );
 
-  const removeSandbox = useCallback(
+  const removeScanner = useCallback(
     async (uuid: string) => {
       const key = `delete:${uuid}`;
       if (pendingRef.current.has(key)) return;
       setPendingKey(key, true);
       try {
-        await apiDeleteSandbox(uuid, Boolean(userRef.current));
-        const removed = itemsRef.current.find((i) => i.sandbox_uuid === uuid);
-        setItems((prev) => {
-          const next = prev.filter((i) => i.sandbox_uuid !== uuid);
-          itemsRef.current = next;
-          return next;
-        });
+        await apiDeleteScanner(uuid, Boolean(userRef.current));
+        const removed = itemsRef.current.find((i) => i.scanner_uuid === uuid);
         reportCacheRef.current.delete(uuid);
+        aiReportCacheRef.current.delete(uuid);
         const removedUrl = removed?.github_url || '';
-        const isFailed = Boolean(removed && parseStatus(removed.sandbox_status).group === 'failed');
+        const isFailed = Boolean(removed && parseStatus(removed.scanner_status).group === 'failed');
         const message = isFailed
-          ? t('toast.failedSandboxDeleted', { url: removedUrl })
+          ? t('toast.failedScannerDeleted', { url: removedUrl })
           : t('toast.reportDeleted', { url: removedUrl });
         showToast(message.trim());
+        await loadList({ showLoading: false });
+        if (userRef.current) {
+          void loadAgentList({ showLoading: false });
+        }
       } catch (err) {
         showToast(err instanceof ApiError ? err.message : t('toast.requestError'));
       } finally {
         setPendingKey(key, false);
       }
     },
-    [setPendingKey, showToast, t]
+    [loadAgentList, loadList, setPendingKey, showToast, t]
   );
 
   const saveScheduler = useCallback(
@@ -723,7 +1027,7 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
           });
           showToast(t('toast.schedulerCreated', { url: normalizeGithubUrl(githubUrl) }));
         }
-        await loadSchedulerList(false);
+        await loadSchedulerList({ showLoading: false });
         return true;
       } catch (err) {
         showToast(err instanceof ApiError ? err.message : t('toast.requestError'));
@@ -781,9 +1085,12 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
 
       setPendingKey(key, true);
       try {
-        await apiPostSandbox(target.github_url, Boolean(userRef.current));
+        const created = await apiPostScanner(target.github_url, Boolean(userRef.current));
+        if (created.scanner_uuid) {
+          trackedRunningScannersRef.current.set(created.scanner_uuid, target.github_url);
+        }
         showToast(t('toast.scanCreated', { url: target.github_url }));
-        await loadList(false);
+        await loadList({ showLoading: false });
       } catch (err) {
         showToast(err instanceof ApiError ? err.message : t('toast.requestError'));
       } finally {
@@ -801,19 +1108,15 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
       try {
         await apiDeleteScheduler(uuid);
         const removed = schedulersRef.current.find((i) => i.scheduler_uuid === uuid);
-        setSchedulers((prev) => {
-          const next = prev.filter((i) => i.scheduler_uuid !== uuid);
-          schedulersRef.current = next;
-          return next;
-        });
         showToast(t('toast.schedulerDeleted', { url: removed?.github_url || '' }).trim());
+        await loadSchedulerList({ showLoading: false });
       } catch (err) {
         showToast(err instanceof ApiError ? err.message : t('toast.requestError'));
       } finally {
         setPendingKey(key, false);
       }
     },
-    [setPendingKey, showToast, t]
+    [loadSchedulerList, setPendingKey, showToast, t]
   );
 
   const getCachedReport = useCallback((uuid: string) => {
@@ -825,7 +1128,7 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
       const cached = reportCacheRef.current.get(uuid);
       if (cached) return cached;
     }
-    const res = await apiGetReport(uuid, Boolean(userRef.current));
+    const res = await apiGetScannerReport(uuid, Boolean(userRef.current));
     const normalized = normalizeReportPayload(res.data, uuid, itemsRef.current);
     reportCacheRef.current.set(uuid, normalized);
     return normalized;
@@ -855,39 +1158,27 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
       const key = `ai-start:${uuid}`;
       if (pendingRef.current.has(key)) return false;
 
-      if (agentItemsRef.current.some((item) => item.sandbox_uuid === uuid && isActiveAgentPhase(item.agent_phase))) {
+      if (activeAiUuidsRef.current.has(uuid)) {
         showToast(t('toast.aiVerifyAlreadyQueued', { url: githubUrl }));
         return false;
       }
 
       setPendingKey(key, true);
       try {
-        const res = await apiPostAgent(uuid);
-        const created: AgentJobItem = res.data ?? {
-          sandbox_uuid: uuid,
-          github_url: githubUrl,
-          agent_phase: 'queued',
-          processed_vulns: 0,
-          total_vulns: 0,
-          current_vuln_id: null,
-          percent: 0,
-          error_message: null,
-          created_at: Math.floor(Date.now() / 1000),
-          completed_at: null,
-        };
-        const nextList = [
-          ...agentItemsRef.current.filter((item) => item.sandbox_uuid !== uuid),
-          created,
-        ];
-        agentItemsRef.current = nextList;
-        setAgentItems(nextList);
+        await apiPostAgent(uuid);
+        trackedRunningAgentsRef.current.set(uuid, githubUrl);
+        const nextActive = new Set(activeAiUuidsRef.current);
+        nextActive.add(uuid);
+        setActiveAiUuids(nextActive);
+        activeAiUuidsRef.current = nextActive;
         aiReportCacheRef.current.delete(uuid);
         showToast(t('toast.aiVerifyStarted', { url: githubUrl }));
+        await loadAgentList({ showLoading: false });
         return true;
       } catch (err) {
         if (err instanceof ApiError && err.status === 409) {
           showToast(t('toast.aiVerifyAlreadyQueued', { url: githubUrl }));
-          void loadAgentList(false);
+          void loadAgentList({ showLoading: false });
         } else {
           showToast(err instanceof ApiError ? err.message : t('toast.requestError'));
         }
@@ -906,19 +1197,17 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
       setPendingKey(key, true);
       try {
         await apiDeleteAgent(uuid);
-        const target = agentItemsRef.current.find((entry) => entry.sandbox_uuid === uuid);
-        const next = agentItemsRef.current.filter((entry) => entry.sandbox_uuid !== uuid);
-        agentItemsRef.current = next;
-        setAgentItems(next);
+        const target = agentItemsRef.current.find((entry) => entry.scanner_uuid === uuid);
         aiReportCacheRef.current.delete(uuid);
         if (target) showToast(t('toast.aiReportDeleted', { url: target.github_url }));
+        await loadAgentList({ showLoading: false });
       } catch (err) {
         showToast(err instanceof ApiError ? err.message : t('toast.requestError'));
       } finally {
         setPendingKey(key, false);
       }
     },
-    [setPendingKey, showToast, t]
+    [loadAgentList, setPendingKey, showToast, t]
   );
 
   const removeAiFailed = useCallback(
@@ -928,25 +1217,23 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
       setPendingKey(key, true);
       try {
         await apiDeleteAgent(uuid);
-        const target = agentItemsRef.current.find((entry) => entry.sandbox_uuid === uuid);
-        const next = agentItemsRef.current.filter((entry) => entry.sandbox_uuid !== uuid);
-        agentItemsRef.current = next;
-        setAgentItems(next);
+        const target = agentItemsRef.current.find((entry) => entry.scanner_uuid === uuid);
         if (target) showToast(t('toast.aiFailedDeleted', { url: target.github_url }));
+        await loadAgentList({ showLoading: false });
       } catch (err) {
         showToast(err instanceof ApiError ? err.message : t('toast.requestError'));
       } finally {
         setPendingKey(key, false);
       }
     },
-    [setPendingKey, showToast, t]
+    [loadAgentList, setPendingKey, showToast, t]
   );
 
   const retryAiFailed = useCallback(
     async (uuid: string) => {
-      const target = agentItemsRef.current.find((entry) => entry.sandbox_uuid === uuid);
+      const target = agentItemsRef.current.find((entry) => entry.scanner_uuid === uuid);
       if (!target) return;
-      await enqueueAiVerification(target.sandbox_uuid, target.github_url);
+      await enqueueAiVerification(target.scanner_uuid, target.github_url);
     },
     [enqueueAiVerification]
   );
@@ -959,7 +1246,7 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
         )
         .sort((a, b) => Number(a.created_at ?? 0) - Number(b.created_at ?? 0))
         .map((item) => ({
-          sandbox_uuid: item.sandbox_uuid,
+          scanner_uuid: item.scanner_uuid,
           github_url: item.github_url,
           phase: item.agent_phase,
           processedVulns: Number(item.processed_vulns ?? 0),
@@ -981,7 +1268,7 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
             Number(a.completed_at ?? a.created_at ?? 0)
         )
         .map((item) => ({
-          sandbox_uuid: item.sandbox_uuid,
+          scanner_uuid: item.scanner_uuid,
           github_url: item.github_url,
           totalVulns: Number(item.total_vulns ?? 0),
           completed_at: item.completed_at ?? item.created_at ?? null,
@@ -995,7 +1282,7 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
         .filter((item) => item.agent_phase === 'failed')
         .sort((a, b) => Number(b.created_at ?? 0) - Number(a.created_at ?? 0))
         .map((item) => ({
-          sandbox_uuid: item.sandbox_uuid,
+          scanner_uuid: item.scanner_uuid,
           github_url: item.github_url,
           errorMessage: item.error_message || t('toast.aiVerifyFailed', { url: '' }).trim(),
           processedVulns: Number(item.processed_vulns ?? 0),
@@ -1006,30 +1293,21 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
     [agentItems, t]
   );
 
-  const counts = useMemo(() => {
-    let running = 0;
-    let completed = 0;
-    let failed = 0;
-    items.forEach((item) => {
-      const g = parseStatus(item.sandbox_status).group;
-      if (g === 'running') running += 1;
-      else if (g === 'completed') completed += 1;
-      else if (g === 'failed') failed += 1;
-    });
-    return { running, completed, failed };
-  }, [items]);
-
   const value = useMemo<AppDataContextValue>(
     () => ({
       items,
+      scannerPagination,
       aiVerifyingItems,
       aiCompletedItems,
       aiFailedItems,
+      activeAiUuids,
+      agentPagination,
       schedulers,
-      sandboxLoading,
-      sandboxLoaded,
-      sandboxRevealing,
-      sandboxErrorStatus,
+      schedulerPagination,
+      scannerLoading,
+      scannerLoaded,
+      scannerRevealing,
+      scannerErrorStatus,
       agentLoading,
       agentLoaded,
       agentRevealing,
@@ -1040,13 +1318,15 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
       schedulerErrorStatus,
       pending,
       counts,
+      agentCounts,
+      schedulerCounts,
       loadList,
       loadAgentList,
       loadSchedulerList,
-      createSandboxFromUrl,
+      createScannerFromUrl,
       downloadPdf,
-      retrySandbox,
-      removeSandbox,
+      retryScanner,
+      removeScanner,
       enqueueAiVerification,
       removeAiReport,
       retryAiFailed,
@@ -1062,14 +1342,18 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
     }),
     [
       items,
+      scannerPagination,
       aiVerifyingItems,
       aiCompletedItems,
       aiFailedItems,
+      activeAiUuids,
+      agentPagination,
       schedulers,
-      sandboxLoading,
-      sandboxLoaded,
-      sandboxRevealing,
-      sandboxErrorStatus,
+      schedulerPagination,
+      scannerLoading,
+      scannerLoaded,
+      scannerRevealing,
+      scannerErrorStatus,
       agentLoading,
       agentLoaded,
       agentRevealing,
@@ -1080,13 +1364,15 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
       schedulerErrorStatus,
       pending,
       counts,
+      agentCounts,
+      schedulerCounts,
       loadList,
       loadAgentList,
       loadSchedulerList,
-      createSandboxFromUrl,
+      createScannerFromUrl,
       downloadPdf,
-      retrySandbox,
-      removeSandbox,
+      retryScanner,
+      removeScanner,
       enqueueAiVerification,
       removeAiReport,
       retryAiFailed,
@@ -1107,6 +1393,6 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
 
 export function useAppData() {
   const ctx = useContext(AppDataContext);
-  if (!ctx) throw new Error('useAppData must be used within AppDataProvider');
+  if (!ctx) throw new Error('useAppData must be used inside AppDataProvider');
   return ctx;
 }

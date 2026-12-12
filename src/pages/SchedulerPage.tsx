@@ -2,8 +2,10 @@ import { useEffect, useLayoutEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { CountBadge } from '../components/CountBadge';
 import { EditIcon, PlayIcon, PlusIcon, ScheduleClockIcon, TrashIcon } from '../components/Icons';
+import { PaginationBar } from '../components/PaginationBar';
 import { RepoAvatar } from '../components/RepoAvatar';
 import { SchedulerDrawer } from '../components/SchedulerDrawer';
+import { LIST_PAGE_SIZE } from '../constants/api';
 import { useAppData } from '../context/AppDataContext';
 import { useAuth } from '../context/AuthContext';
 import { useI18n } from '../context/I18nContext';
@@ -15,7 +17,7 @@ function SchedulerSkeletonList({ count }: { count: number }) {
   return (
     <>
       {Array.from({ length: n }).map((_, idx) => (
-        <div key={idx} className="cf-sandbox-row cf-skeleton-row" aria-hidden="true">
+        <div key={idx} className="cf-scanner-row cf-skeleton-row" aria-hidden="true">
           <div className="cf-row-main">
             <span className="cf-skel cf-skel-avatar" />
             <span className="cf-skel cf-skel-text" style={{ width: 180, height: 14 }} />
@@ -41,6 +43,8 @@ function SchedulerSkeletonList({ count }: { count: number }) {
 export function SchedulerPage() {
   const {
     schedulers,
+    schedulerPagination,
+    schedulerCounts,
     schedulerLoading,
     schedulerLoaded,
     schedulerRevealing,
@@ -55,6 +59,7 @@ export function SchedulerPage() {
   const { locale, messages, t } = useI18n();
   const navigate = useNavigate();
 
+  const [page, setPage] = useState(1);
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [editingItem, setEditingItem] = useState<SchedulerItem | null>(null);
 
@@ -67,9 +72,9 @@ export function SchedulerPage() {
   useLayoutEffect(() => {
     window.scrollTo({ top: 0 });
     if (user) {
-      void loadSchedulerList(true);
+      void loadSchedulerList({ page, limit: LIST_PAGE_SIZE, showLoading: true });
     }
-  }, [loadSchedulerList, user]);
+  }, [loadSchedulerList, page, user]);
 
   if (!user) return null;
 
@@ -86,17 +91,17 @@ export function SchedulerPage() {
 
   return (
     <div className="cf-list-stack cf-view" id="schedulerView">
-      <section className="cf-sandbox-panel" id="scheduler-section">
-        <div className="cf-sandbox-header">
-          <div className="cf-sandbox-title-wrap">
-            <h2 className="cf-sandbox-heading">{t('scheduler.title')}</h2>
+      <section className="cf-scanner-panel" id="scheduler-section">
+        <div className="cf-scanner-header">
+          <div className="cf-scanner-title-wrap">
+            <h2 className="cf-scanner-heading">{t('scheduler.title')}</h2>
             <CountBadge
               id="schedulerCountBadge"
-              value={t('common.countWithItems', { count: schedulers.length })}
+              value={t('common.countWithItems', { count: schedulerCounts.all })}
               ready={schedulerLoaded}
             />
           </div>
-          <div className="cf-sandbox-controls">
+          <div className="cf-scanner-controls">
             <button
               type="button"
               className="cf-kumo-btn cf-kumo-btn-sm cf-kumo-btn-primary-ghost"
@@ -112,7 +117,7 @@ export function SchedulerPage() {
           </div>
         </div>
 
-        <div className="cf-sandbox-list" id="schedulerListContainer">
+        <div className="cf-scanner-list" id="schedulerListContainer">
           {schedulerLoading ? (
             <SchedulerSkeletonList count={schedulers.length || 1} />
           ) : schedulers.length === 0 ? (
@@ -131,7 +136,7 @@ export function SchedulerPage() {
               const delLoading = pending.has(`sched-del:${uuid}`);
 
               return (
-                <div key={uuid} className={`cf-sandbox-row${revealCls}`} data-scheduler-uuid={uuid}>
+                <div key={uuid} className={`cf-scanner-row${revealCls}`} data-scheduler-uuid={uuid}>
                   <div className="cf-row-main">
                     <RepoAvatar url={url} />
                     <a
@@ -210,6 +215,12 @@ export function SchedulerPage() {
             })
           )}
         </div>
+
+        <PaginationBar
+          pagination={schedulerPagination}
+          disabled={schedulerLoading}
+          onPageChange={setPage}
+        />
       </section>
 
       <SchedulerDrawer

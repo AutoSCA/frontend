@@ -136,8 +136,8 @@ export function AiReportDetailPage() {
 
   const fallbackItem = useMemo(
     () =>
-      aiCompletedItems.find((i) => i.sandbox_uuid === uuid) ??
-      items.find((i) => i.sandbox_uuid === uuid) ??
+      aiCompletedItems.find((i) => i.scanner_uuid === uuid) ??
+      items.find((i) => i.scanner_uuid === uuid) ??
       null,
     [aiCompletedItems, items, uuid]
   );
@@ -298,17 +298,17 @@ export function AiReportDetailPage() {
 
   return (
     <div className="cf-list-stack cf-view" id="aiReportView">
-      <section className="cf-sandbox-panel" id="ai-report-section">
-        <div className="cf-sandbox-header" id="aiReportHeader">
+      <section className="cf-scanner-panel" id="ai-report-section">
+        <div className="cf-scanner-header" id="aiReportHeader">
           {loading && !sourceUrl ? (
-            <div className="cf-sandbox-title-wrap cf-report-path">
-              <span className="cf-sandbox-heading cf-section-crumb">{t('nav.sectionAi')}</span>
+            <div className="cf-scanner-title-wrap cf-report-path">
+              <span className="cf-scanner-heading cf-section-crumb">{t('nav.sectionAi')}</span>
               <span className="cf-report-path-sep" aria-hidden="true">
                 <CaretRightIcon />
               </span>
               <button
                 type="button"
-                className="cf-sandbox-heading cf-report-path-root"
+                className="cf-scanner-heading cf-report-path-root"
                 onClick={() => navigate('/ai-reports')}
               >
                 {t('report.breadcrumbRoot')}
@@ -320,14 +320,14 @@ export function AiReportDetailPage() {
               <span className="cf-skel" style={{ width: 180, height: 16 }} />
             </div>
           ) : (
-            <div className="cf-sandbox-title-wrap cf-report-path">
-              <span className="cf-sandbox-heading cf-section-crumb">{t('nav.sectionAi')}</span>
+            <div className="cf-scanner-title-wrap cf-report-path">
+              <span className="cf-scanner-heading cf-section-crumb">{t('nav.sectionAi')}</span>
               <span className="cf-report-path-sep" aria-hidden="true">
                 <CaretRightIcon />
               </span>
               <button
                 type="button"
-                className="cf-sandbox-heading cf-report-path-root"
+                className="cf-scanner-heading cf-report-path-root"
                 onClick={() => navigate('/ai-reports')}
               >
                 {t('report.breadcrumbRoot')}
@@ -341,12 +341,12 @@ export function AiReportDetailPage() {
                   href={sourceUrl}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="cf-sandbox-heading cf-report-title-link"
+                  className="cf-scanner-heading cf-report-title-link"
                 >
                   {repoLabel}
                 </a>
               ) : (
-                <h2 className="cf-sandbox-heading">{repoLabel}</h2>
+                <h2 className="cf-scanner-heading">{repoLabel}</h2>
               )}
             </div>
           )}

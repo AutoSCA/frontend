@@ -128,7 +128,7 @@ export function ReportDetailPage() {
   }, []);
 
   const fallbackItem = useMemo(
-    () => items.find((i) => i.sandbox_uuid === uuid) ?? null,
+    () => items.find((i) => i.scanner_uuid === uuid) ?? null,
     [items, uuid]
   );
   const sourceUrl = report?.targetSource || fallbackItem?.github_url || '';
@@ -276,17 +276,17 @@ export function ReportDetailPage() {
 
   return (
     <div className="cf-list-stack cf-view" id="reportView">
-      <section className="cf-sandbox-panel" id="report-section">
-        <div className="cf-sandbox-header" id="reportHeader">
+      <section className="cf-scanner-panel" id="report-section">
+        <div className="cf-scanner-header" id="reportHeader">
           {loading && !sourceUrl ? (
-            <div className="cf-sandbox-title-wrap cf-report-path">
-              <span className="cf-sandbox-heading cf-section-crumb">{t('nav.sectionSca')}</span>
+            <div className="cf-scanner-title-wrap cf-report-path">
+              <span className="cf-scanner-heading cf-section-crumb">{t('nav.sectionSca')}</span>
               <span className="cf-report-path-sep" aria-hidden="true">
                 <CaretRightIcon />
               </span>
               <button
                 type="button"
-                className="cf-sandbox-heading cf-report-path-root"
+                className="cf-scanner-heading cf-report-path-root"
                 onClick={() => navigate('/reports')}
               >
                 {t('report.breadcrumbRoot')}
@@ -298,14 +298,14 @@ export function ReportDetailPage() {
               <span className="cf-skel" style={{ width: 180, height: 16 }} />
             </div>
           ) : (
-            <div className="cf-sandbox-title-wrap cf-report-path">
-              <span className="cf-sandbox-heading cf-section-crumb">{t('nav.sectionSca')}</span>
+            <div className="cf-scanner-title-wrap cf-report-path">
+              <span className="cf-scanner-heading cf-section-crumb">{t('nav.sectionSca')}</span>
               <span className="cf-report-path-sep" aria-hidden="true">
                 <CaretRightIcon />
               </span>
               <button
                 type="button"
-                className="cf-sandbox-heading cf-report-path-root"
+                className="cf-scanner-heading cf-report-path-root"
                 onClick={() => navigate('/reports')}
               >
                 {t('report.breadcrumbRoot')}
@@ -319,12 +319,12 @@ export function ReportDetailPage() {
                   href={sourceUrl}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="cf-sandbox-heading cf-report-title-link"
+                  className="cf-scanner-heading cf-report-title-link"
                 >
                   {repoLabel}
                 </a>
               ) : (
-                <h2 className="cf-sandbox-heading">{repoLabel}</h2>
+                <h2 className="cf-scanner-heading">{repoLabel}</h2>
               )}
             </div>
           )}
@@ -351,8 +351,8 @@ export function ReportDetailPage() {
                   className={`cf-kumo-btn cf-kumo-btn-sm cf-kumo-btn-icon${pdfLoading ? ' is-loading' : ''}`}
                   disabled={pdfLoading}
                   aria-busy={pdfLoading || undefined}
-                  title={t('sandbox.actions.downloadPdf')}
-                  aria-label={t('sandbox.actions.downloadPdf')}
+                  title={t('scanner.actions.downloadPdf')}
+                  aria-label={t('scanner.actions.downloadPdf')}
                   onClick={() => void downloadPdf(uuid)}
                 >
                   <DownloadIcon />

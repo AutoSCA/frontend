@@ -1,26 +1,49 @@
 import { API_ENDPOINTS, getOrCreateGuestUserUuid } from '../constants/api';
 import { t } from '../locales';
-import type { AgentJobItem, SandboxItem, SchedulerItem } from '../types';
+import type {
+  AgentConfig,
+  AgentJobItem,
+  AgentProvider,
+  PaginationMeta,
+  ScannerGroup,
+  ScannerItem,
+  SchedulerCounts,
+  SchedulerItem,
+  StatusCounts,
+} from '../types';
 import { normalizeGithubUrl } from '../utils/format';
 
 export class ApiError extends Error {
   status: number;
+  code?: string;
 
-  constructor(message: string, status: number) {
+  constructor(message: string, status: number, code?: string) {
     super(message);
     this.name = 'ApiError';
     this.status = status;
+    this.code = code;
   }
 }
 
-interface ApiEnvelope<T = unknown> {
+export interface ApiEnvelope<T = unknown> {
   result: boolean;
+  code?: string;
   data?: T;
   error?: string;
-  sandbox_status?: string | number;
+  scanner_uuid?: string;
+  scanner_status?: string | number;
   created_at?: number | string | null;
   completed_at?: number | string | null;
   download_url?: string;
+  pagination?: PaginationMeta;
+  counts?: StatusCounts | SchedulerCounts;
+}
+
+export interface ListQueryParams {
+  page?: number;
+  limit?: number;
+  status?: 'all' | ScannerGroup | 'active' | 'inactive';
+  q?: string;
 }
 
 function buildUrl(baseUrl: string, query: Record<string, string | number | undefined | null> = {}): string {
@@ -42,25 +65,41 @@ async function parseJsonSafe<T = unknown>(res: Response): Promise<ApiEnvelope<T>
   }
 }
 
+function extractErrorCode(data: ApiEnvelope<unknown>): string | undefined {
+  return typeof data?.code === 'string' && data.code.trim() ? data.code.trim() : undefined;
+}
+
+function extractServerMessage(data: ApiEnvelope<unknown>): string | undefined {
+  if (typeof data?.data === 'string' && data.data.trim()) return data.data.trim();
+  if (typeof data?.error === 'string' && data.error.trim()) return data.error.trim();
+  return undefined;
+}
+
 function createApiError(
   status: number,
   fallbackKey: Parameters<typeof t>[0],
-  isAuthenticated = false
+  isAuthenticated = false,
+  data?: ApiEnvelope<unknown>
 ): ApiError {
+  const code = data ? extractErrorCode(data) : undefined;
   if (isAuthenticated && status === 401) {
-    return new ApiError(t('auth.toast.sessionExpired'), status);
+    return new ApiError(t('auth.toast.sessionExpired'), status, code);
   }
-  return new ApiError(t(fallbackKey, { status }), status);
+  return new ApiError(t(fallbackKey, { status }), status, code);
 }
 
-export async function apiPostSandbox(githubUrl: string, isAuthenticated = false): Promise<ApiEnvelope> {
+// =========================================================================
+// Scanner APIs
+// =========================================================================
+
+export async function apiPostScanner(githubUrl: string, isAuthenticated = false): Promise<ApiEnvelope> {
   const normalizedUrl = normalizeGithubUrl(githubUrl);
   const body: Record<string, string> = { github_url: normalizedUrl };
   if (!isAuthenticated) {
     body.user_uuid = getOrCreateGuestUserUuid();
   }
 
-  const res = await fetch(API_ENDPOINTS.POST_SANDBOX, {
+  const res = await fetch(API_ENDPOINTS.POST_SCANNER, {
     method: 'POST',
     ...(isAuthenticated ? { credentials: 'include' as const } : {}),
     headers: { 'Content-Type': 'application/json' },
@@ -68,53 +107,65 @@ export async function apiPostSandbox(githubUrl: string, isAuthenticated = false)
   });
   const data = await parseJsonSafe(res);
   if (!res.ok || !data.result) {
-    throw createApiError(res.status, 'api.postSandboxFailed', isAuthenticated);
+    throw createApiError(res.status, 'api.postScannerFailed', isAuthenticated, data);
   }
   return data;
 }
 
-export async function apiGetSandboxList(isAuthenticated = false): Promise<ApiEnvelope<SandboxItem[]>> {
-  const url = isAuthenticated
-    ? API_ENDPOINTS.GET_LIST
-    : buildUrl(API_ENDPOINTS.GET_LIST, { user_uuid: getOrCreateGuestUserUuid() });
+export async function apiGetScannerList(
+  isAuthenticated = false,
+  params: ListQueryParams = {}
+): Promise<ApiEnvelope<ScannerItem[]> & { counts?: StatusCounts }> {
+  const query: Record<string, string | number | undefined> = {
+    page: params.page,
+    limit: params.limit,
+    status: params.status,
+    q: params.q,
+  };
+  if (!isAuthenticated) {
+    query.user_uuid = getOrCreateGuestUserUuid();
+  }
+  const url = buildUrl(API_ENDPOINTS.GET_SCANNER_LIST, query);
   const res = await fetch(url, {
     method: 'GET',
     ...(isAuthenticated ? { credentials: 'include' as const } : {}),
     cache: 'no-store',
   });
-  const data = await parseJsonSafe<SandboxItem[]>(res);
+  const data = (await parseJsonSafe<ScannerItem[]>(res)) as ApiEnvelope<ScannerItem[]> & {
+    counts?: StatusCounts;
+  };
   if (!res.ok || !data.result) {
-    throw createApiError(res.status, 'api.getListFailed', isAuthenticated);
+    throw createApiError(res.status, 'api.getListFailed', isAuthenticated, data);
   }
   return data;
 }
 
-export interface RunningSandboxStatusItem {
-  sandbox_uuid: string;
-  sandbox_status: string | number;
+export interface RunningScannerStatusItem {
+  scanner_uuid: string;
+  scanner_status: string | number;
   created_at?: number | string | null;
 }
 
-export async function apiGetSandboxStatus(
+export async function apiGetScannerStatus(
   isAuthenticated = false
-): Promise<ApiEnvelope<RunningSandboxStatusItem[]>> {
+): Promise<ApiEnvelope<RunningScannerStatusItem[]>> {
   const url = isAuthenticated
-    ? API_ENDPOINTS.GET_STATUS
-    : buildUrl(API_ENDPOINTS.GET_STATUS, { user_uuid: getOrCreateGuestUserUuid() });
+    ? API_ENDPOINTS.GET_SCANNER_STATUS
+    : buildUrl(API_ENDPOINTS.GET_SCANNER_STATUS, { user_uuid: getOrCreateGuestUserUuid() });
   const res = await fetch(url, {
     method: 'GET',
     ...(isAuthenticated ? { credentials: 'include' as const } : {}),
     cache: 'no-store',
   });
-  const data = await parseJsonSafe<RunningSandboxStatusItem[]>(res);
+  const data = await parseJsonSafe<RunningScannerStatusItem[]>(res);
   if (!res.ok || !data.result) {
-    throw new ApiError('', res.status);
+    throw new ApiError('', res.status, extractErrorCode(data));
   }
   return data;
 }
 
-export async function apiGetReportPdf(sandboxUuid: string): Promise<ApiEnvelope> {
-  const url = buildUrl(API_ENDPOINTS.GET_PDF, { sandbox_uuid: sandboxUuid });
+export async function apiGetScannerReportPdf(scannerUuid: string): Promise<ApiEnvelope> {
+  const url = buildUrl(API_ENDPOINTS.GET_SCANNER_REPORT_PDF, { scanner_uuid: scannerUuid });
   const res = await fetch(url, {
     method: 'GET',
     credentials: 'include',
@@ -122,19 +173,19 @@ export async function apiGetReportPdf(sandboxUuid: string): Promise<ApiEnvelope>
   });
   const data = await parseJsonSafe(res);
   if (!res.ok || !data.result) {
-    throw createApiError(res.status, 'api.getPdfFailed', true);
+    throw createApiError(res.status, 'api.getPdfFailed', true, data);
   }
   return data;
 }
 
-export async function apiGetReport(
-  sandboxUuid: string,
+export async function apiGetScannerReport(
+  scannerUuid: string,
   isAuthenticated = false
 ): Promise<ApiEnvelope<Record<string, unknown>>> {
   const url = isAuthenticated
-    ? buildUrl(API_ENDPOINTS.GET_REPORT, { sandbox_uuid: sandboxUuid })
-    : buildUrl(API_ENDPOINTS.GET_REPORT, {
-        sandbox_uuid: sandboxUuid,
+    ? buildUrl(API_ENDPOINTS.GET_SCANNER_REPORT, { scanner_uuid: scannerUuid })
+    : buildUrl(API_ENDPOINTS.GET_SCANNER_REPORT, {
+        scanner_uuid: scannerUuid,
         user_uuid: getOrCreateGuestUserUuid(),
       });
   const res = await fetch(url, {
@@ -144,19 +195,19 @@ export async function apiGetReport(
   });
   const data = await parseJsonSafe<Record<string, unknown>>(res);
   if (!res.ok || !data.result) {
-    throw new ApiError('', res.status);
+    throw new ApiError('', res.status, extractErrorCode(data));
   }
   return data;
 }
 
-export async function apiDeleteSandbox(
-  sandboxUuid: string,
+export async function apiDeleteScanner(
+  scannerUuid: string,
   isAuthenticated = false
 ): Promise<ApiEnvelope> {
   const url = isAuthenticated
-    ? buildUrl(API_ENDPOINTS.DELETE_SANDBOX, { sandbox_uuid: sandboxUuid })
-    : buildUrl(API_ENDPOINTS.DELETE_SANDBOX, {
-        sandbox_uuid: sandboxUuid,
+    ? buildUrl(API_ENDPOINTS.DELETE_SCANNER, { scanner_uuid: scannerUuid })
+    : buildUrl(API_ENDPOINTS.DELETE_SCANNER, {
+        scanner_uuid: scannerUuid,
         user_uuid: getOrCreateGuestUserUuid(),
       });
   const res = await fetch(url, {
@@ -165,10 +216,14 @@ export async function apiDeleteSandbox(
   });
   const data = await parseJsonSafe(res);
   if (!res.ok || !data.result) {
-    throw createApiError(res.status, 'api.deleteSandboxFailed', isAuthenticated);
+    throw createApiError(res.status, 'api.deleteScannerFailed', isAuthenticated, data);
   }
   return data;
 }
+
+// =========================================================================
+// Scheduler APIs
+// =========================================================================
 
 export async function apiPostScheduler(params: {
   githubUrl: string;
@@ -188,20 +243,30 @@ export async function apiPostScheduler(params: {
   });
   const data = await parseJsonSafe(res);
   if (!res.ok || !data.result) {
-    throw createApiError(res.status, 'api.postSchedulerFailed', true);
+    throw createApiError(res.status, 'api.postSchedulerFailed', true, data);
   }
   return data;
 }
 
-export async function apiGetSchedulerList(): Promise<ApiEnvelope<SchedulerItem[]>> {
-  const res = await fetch(API_ENDPOINTS.GET_SCHEDULER_LIST, {
+export async function apiGetSchedulerList(
+  params: ListQueryParams = {}
+): Promise<ApiEnvelope<SchedulerItem[]> & { counts?: SchedulerCounts }> {
+  const url = buildUrl(API_ENDPOINTS.GET_SCHEDULER_LIST, {
+    page: params.page,
+    limit: params.limit,
+    status: params.status,
+    q: params.q,
+  });
+  const res = await fetch(url, {
     method: 'GET',
     credentials: 'include',
     cache: 'no-store',
   });
-  const data = await parseJsonSafe<SchedulerItem[]>(res);
+  const data = (await parseJsonSafe<SchedulerItem[]>(res)) as ApiEnvelope<SchedulerItem[]> & {
+    counts?: SchedulerCounts;
+  };
   if (!res.ok || !data.result) {
-    throw createApiError(res.status, 'api.getSchedulerListFailed', true);
+    throw createApiError(res.status, 'api.getSchedulerListFailed', true, data);
   }
   return data;
 }
@@ -229,7 +294,7 @@ export async function apiPatchScheduler(
   });
   const data = await parseJsonSafe(res);
   if (!res.ok || !data.result) {
-    throw createApiError(res.status, 'api.patchSchedulerFailed', true);
+    throw createApiError(res.status, 'api.patchSchedulerFailed', true, data);
   }
   return data;
 }
@@ -242,34 +307,52 @@ export async function apiDeleteScheduler(schedulerUuid: string): Promise<ApiEnve
   });
   const data = await parseJsonSafe(res);
   if (!res.ok || !data.result) {
-    throw createApiError(res.status, 'api.deleteSchedulerFailed', true);
+    throw createApiError(res.status, 'api.deleteSchedulerFailed', true, data);
   }
   return data;
 }
 
-export async function apiPostAgent(sandboxUuid: string): Promise<ApiEnvelope<AgentJobItem>> {
+// =========================================================================
+// Agent & Agent Config (BYOK) APIs
+// =========================================================================
+
+export async function apiPostAgent(scannerUuid: string): Promise<ApiEnvelope<AgentJobItem>> {
   const res = await fetch(API_ENDPOINTS.POST_AGENT, {
     method: 'POST',
     credentials: 'include',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ sandbox_uuid: sandboxUuid }),
+    body: JSON.stringify({ scanner_uuid: scannerUuid }),
   });
   const data = await parseJsonSafe<AgentJobItem>(res);
   if (!res.ok || !data.result) {
-    throw createApiError(res.status, 'api.postAgentFailed', true);
+    const code = extractErrorCode(data);
+    if (code === 'AGENT_CONFIG_REQUIRED') {
+      throw new ApiError(t('toast.agentConfigRequired'), res.status, code);
+    }
+    throw createApiError(res.status, 'api.postAgentFailed', true, data);
   }
   return data;
 }
 
-export async function apiGetAgentList(): Promise<ApiEnvelope<AgentJobItem[]>> {
-  const res = await fetch(API_ENDPOINTS.GET_AGENT_LIST, {
+export async function apiGetAgentList(
+  params: ListQueryParams = {}
+): Promise<ApiEnvelope<AgentJobItem[]> & { counts?: StatusCounts }> {
+  const url = buildUrl(API_ENDPOINTS.GET_AGENT_LIST, {
+    page: params.page,
+    limit: params.limit,
+    status: params.status,
+    q: params.q,
+  });
+  const res = await fetch(url, {
     method: 'GET',
     credentials: 'include',
     cache: 'no-store',
   });
-  const data = await parseJsonSafe<AgentJobItem[]>(res);
+  const data = (await parseJsonSafe<AgentJobItem[]>(res)) as ApiEnvelope<AgentJobItem[]> & {
+    counts?: StatusCounts;
+  };
   if (!res.ok || !data.result) {
-    throw createApiError(res.status, 'api.getAgentListFailed', true);
+    throw createApiError(res.status, 'api.getAgentListFailed', true, data);
   }
   return data;
 }
@@ -282,15 +365,15 @@ export async function apiGetAgentStatus(): Promise<ApiEnvelope<AgentJobItem[]>> 
   });
   const data = await parseJsonSafe<AgentJobItem[]>(res);
   if (!res.ok || !data.result) {
-    throw new ApiError('', res.status);
+    throw new ApiError('', res.status, extractErrorCode(data));
   }
   return data;
 }
 
 export async function apiGetAgentReport(
-  sandboxUuid: string
+  scannerUuid: string
 ): Promise<ApiEnvelope<Record<string, unknown>>> {
-  const url = buildUrl(API_ENDPOINTS.GET_AGENT_REPORT, { sandbox_uuid: sandboxUuid });
+  const url = buildUrl(API_ENDPOINTS.GET_AGENT_REPORT, { scanner_uuid: scannerUuid });
   const res = await fetch(url, {
     method: 'GET',
     credentials: 'include',
@@ -298,20 +381,79 @@ export async function apiGetAgentReport(
   });
   const data = await parseJsonSafe<Record<string, unknown>>(res);
   if (!res.ok || !data.result) {
-    throw new ApiError('', res.status);
+    throw new ApiError('', res.status, extractErrorCode(data));
   }
   return data;
 }
 
-export async function apiDeleteAgent(sandboxUuid: string): Promise<ApiEnvelope> {
-  const url = buildUrl(API_ENDPOINTS.DELETE_AGENT, { sandbox_uuid: sandboxUuid });
+export async function apiDeleteAgent(scannerUuid: string): Promise<ApiEnvelope> {
+  const url = buildUrl(API_ENDPOINTS.DELETE_AGENT, { scanner_uuid: scannerUuid });
   const res = await fetch(url, {
     method: 'DELETE',
     credentials: 'include',
   });
   const data = await parseJsonSafe(res);
   if (!res.ok || !data.result) {
-    throw createApiError(res.status, 'api.deleteAgentFailed', true);
+    throw createApiError(res.status, 'api.deleteAgentFailed', true, data);
   }
   return data;
+}
+
+export async function apiGetAgentConfig(): Promise<AgentConfig> {
+  const res = await fetch(API_ENDPOINTS.GET_AGENT_CONFIG, {
+    method: 'GET',
+    credentials: 'include',
+    cache: 'no-store',
+  });
+  const data = await parseJsonSafe<AgentConfig>(res);
+  if (!res.ok || !data.result || !data.data) {
+    throw createApiError(res.status, 'api.getAgentConfigFailed', true, data);
+  }
+  return data.data;
+}
+
+export async function apiPutAgentConfig(payload: {
+  provider: AgentProvider;
+  model: string;
+  api_key?: string;
+}): Promise<AgentConfig> {
+  const body: Record<string, string> = {
+    provider: payload.provider,
+    model: payload.model.trim(),
+  };
+  if (payload.api_key !== undefined && payload.api_key.trim() !== '') {
+    body.api_key = payload.api_key.trim();
+  }
+
+  const res = await fetch(API_ENDPOINTS.PUT_AGENT_CONFIG, {
+    method: 'PUT',
+    credentials: 'include',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+  });
+  const data = await parseJsonSafe<AgentConfig>(res);
+  if (!res.ok || !data.result || !data.data) {
+    const code = extractErrorCode(data);
+    if (res.status === 401) {
+      throw new ApiError(t('auth.toast.sessionExpired'), res.status, code);
+    }
+    const serverMsg = extractServerMessage(data);
+    throw new ApiError(
+      serverMsg || t('api.putAgentConfigFailed', { status: res.status }),
+      res.status,
+      code
+    );
+  }
+  return data.data;
+}
+
+export async function apiDeleteAgentConfig(): Promise<void> {
+  const res = await fetch(API_ENDPOINTS.DELETE_AGENT_CONFIG, {
+    method: 'DELETE',
+    credentials: 'include',
+  });
+  const data = await parseJsonSafe(res);
+  if (!res.ok || !data.result) {
+    throw createApiError(res.status, 'api.deleteAgentConfigFailed', true, data);
+  }
 }

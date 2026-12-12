@@ -8,7 +8,7 @@ import { useToast } from '../context/ToastContext';
 import { isValidGithubInput } from '../utils/format';
 
 export function HomePage() {
-  const { createSandboxFromUrl } = useAppData();
+  const { createScannerFromUrl } = useAppData();
   const { showToast } = useToast();
   const { t } = useI18n();
   const navigate = useNavigate();
@@ -38,7 +38,7 @@ export function HomePage() {
 
     setSubmitting(true);
     try {
-      const ok = await createSandboxFromUrl(trimmed);
+      const ok = await createScannerFromUrl(trimmed);
       if (ok) {
         setValue('');
         navigate('/running');

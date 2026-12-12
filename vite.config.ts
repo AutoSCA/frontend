@@ -1,13 +1,12 @@
-import { defineConfig, type Plugin } from 'vite';
+import { defineConfig, loadEnv, type Plugin } from 'vite';
 import react from '@vitejs/plugin-react';
 import { koMessages } from './src/locales/ko/messages';
 
-function injectHtmlMetaPlugin(): Plugin {
+function injectHtmlMetaPlugin(siteUrl: string): Plugin {
   return {
     name: 'inject-html-meta',
     transformIndexHtml(html) {
       const { title, description } = koMessages.meta;
-      const siteUrl = 'https://autosca.cloud/';
       const jsonLd = {
         '@context': 'https://schema.org',
         '@graph': [
@@ -57,18 +56,24 @@ function injectHtmlMetaPlugin(): Plugin {
   };
 }
 
-export default defineConfig({
-  plugins: [react(), injectHtmlMetaPlugin()],
-  server: {
-    port: 5173,
-    open: false,
-    proxy: {
-      '/api-auth': {
-        target: 'https://api.autosca.cloud',
-        changeOrigin: true,
-        rewrite: (path) => path.replace(/^\/api-auth/, ''),
-        cookieDomainRewrite: '',
+export default defineConfig(({ mode }) => {
+  const env = loadEnv(mode, '.', 'VITE_');
+  const apiOrigin = (env.VITE_API_ORIGIN || 'https://api.autosca.cloud').replace(/\/+$/, '');
+  const siteUrl = env.VITE_SITE_URL || 'https://autosca.cloud/';
+
+  return {
+    plugins: [react(), injectHtmlMetaPlugin(siteUrl)],
+    server: {
+      port: 5173,
+      open: false,
+      proxy: {
+        '/api-auth': {
+          target: apiOrigin,
+          changeOrigin: true,
+          rewrite: (path) => path.replace(/^\/api-auth/, ''),
+          cookieDomainRewrite: '',
+        },
       },
     },
-  },
+  };
 });

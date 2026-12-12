@@ -17,7 +17,7 @@ import { HomePage } from './pages/HomePage';
 import { LoginPage } from './pages/LoginPage';
 import { ReportDetailPage } from './pages/ReportDetailPage';
 import { ResetPasswordPage } from './pages/ResetPasswordPage';
-import { SandboxListPage } from './pages/SandboxListPage';
+import { ScannerListPage } from './pages/ScannerListPage';
 import { SchedulerPage } from './pages/SchedulerPage';
 import { SettingsPage } from './pages/SettingsPage';
 import { SignupPage } from './pages/SignupPage';
@@ -41,10 +41,10 @@ function AppShell() {
     }
   }, [location.pathname]);
 
-  // Legacy query/hash report deep-link support (?sandbox_uuid=... or #report=...)
+  // Report deep-link support (?scanner_uuid=... or #report=...)
   useEffect(() => {
     const params = new URLSearchParams(location.search);
-    const fromQuery = params.get('sandbox_uuid')?.trim();
+    const fromQuery = params.get('scanner_uuid')?.trim();
     if (fromQuery) {
       navigate(`/reports/${encodeURIComponent(fromQuery)}`, { replace: true });
       return;
@@ -96,10 +96,10 @@ function AppShell() {
             <Routes>
               <Route path="/" element={<HomePage />} />
               <Route path="/scheduler" element={<SchedulerPage />} />
-              <Route path="/running" element={<SandboxListPage filter="running" />} />
-              <Route path="/reports" element={<SandboxListPage filter="completed" />} />
+              <Route path="/running" element={<ScannerListPage filter="running" />} />
+              <Route path="/reports" element={<ScannerListPage filter="completed" />} />
               <Route path="/reports/:uuid" element={<ReportDetailPage />} />
-              <Route path="/failed" element={<SandboxListPage filter="failed" />} />
+              <Route path="/failed" element={<ScannerListPage filter="failed" />} />
               <Route path="/ai-verifying" element={<AiVerifyingPage />} />
               <Route path="/ai-reports" element={<AiReportsPage />} />
               <Route path="/ai-reports/:uuid" element={<AiReportDetailPage />} />

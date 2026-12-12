@@ -18,7 +18,7 @@ import type {
   ReportSeverityOrSafe,
   ReportVulnerability,
   ResolvedLanguage,
-  SandboxItem,
+  ScannerItem,
   SeverityMeta,
 } from '../types';
 import { cleanReportFileList, formatRepoName, pickRecommendedFixes } from './format';
@@ -471,11 +471,11 @@ export function buildReportPackageSummary(vulnerabilities: ReportVulnerability[]
 export function normalizeReportPayload(
   rawData: Record<string, unknown> | undefined | null,
   uuid: string,
-  sandboxItems: SandboxItem[]
+  scannerItems: ScannerItem[]
 ): NormalizedReport {
   const data = (rawData && typeof rawData === 'object' ? rawData : {}) as Record<string, any>;
   const vulnerabilities: RawVulnerability[] = Array.isArray(data.vulnerabilities) ? data.vulnerabilities : [];
-  const fallbackItem = sandboxItems.find((i) => i.sandbox_uuid === uuid);
+  const fallbackItem = scannerItems.find((i) => i.scanner_uuid === uuid);
   const targetSource = String(data.target?.source || fallbackItem?.github_url || '');
 
   const bySeverity: Record<ReportSeverity, number> = {

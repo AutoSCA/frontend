@@ -1,3 +1,4 @@
+import { appConfig } from '../config';
 import type { ReportLanguageDef, ReportSeverity, ReportSeverityOrSafe, SeverityMeta } from '../types';
 
 export const REPORT_SEVERITY_ORDER: readonly ReportSeverity[] = [
@@ -55,5 +56,5 @@ export const REPORT_LANGUAGE_DEFS: readonly ReportLanguageDef[] = [
   { key: 'actions', label: 'GitHub Actions', color: '#8c95a3', aliases: ['github actions', 'github-action', 'github-actions'] },
 ];
 
-export const REPORT_PAGE_SIZE = 50;
+export const REPORT_PAGE_SIZE: number = appConfig.pagination.reportPageSize;
 export const STORAGE_KEY_REPORT_COLS = 'report_col_widths';

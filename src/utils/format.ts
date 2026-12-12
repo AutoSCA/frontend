@@ -1,5 +1,5 @@
 import { getMessages, t, type Locale } from '../locales';
-import type { SandboxGroup, SandboxItem, StatusInfo } from '../types';
+import type { ScannerGroup, ScannerItem, StatusInfo } from '../types';
 
 export function escapeHtml(s: unknown): string {
   return String(s ?? '')
@@ -21,8 +21,8 @@ export function formatScheduleTime(hour: number | string, locale?: Locale): stri
 }
 
 export function getFailedStepDesc(step: number, locale?: Locale): string {
-  const failedSteps = getMessages(locale).sandbox.failedSteps as Record<number, string>;
-  return failedSteps[step] ?? t('sandbox.failedStepFallback', { step }, locale);
+  const failedSteps = getMessages(locale).scanner.failedSteps as Record<number, string>;
+  return failedSteps[step] ?? t('scanner.failedStepFallback', { step }, locale);
 }
 
 export function normalizeGithubUrl(rawInput: string): string {
@@ -54,7 +54,7 @@ export function getRepoAvatarUrl(url: string): string | null {
 }
 
 export function parseStatus(raw: string | number | undefined | null, locale?: Locale): StatusInfo {
-  const steps = getMessages(locale).sandbox.steps as Record<number, string>;
+  const steps = getMessages(locale).scanner.steps as Record<number, string>;
   const n = Number(raw);
   if (Number.isNaN(n) || n === 0) {
     return {
@@ -163,7 +163,7 @@ export function formatLocalDateTime(value: unknown): FormattedLocalDateTime | nu
   };
 }
 
-export function compareSandboxItems(a: SandboxItem, b: SandboxItem, group: SandboxGroup): number {
+export function compareScannerItems(a: ScannerItem, b: ScannerItem, group: ScannerGroup): number {
   const aCreated = parseTimestampMs(a.created_at);
   const bCreated = parseTimestampMs(b.created_at);
 
@@ -179,7 +179,7 @@ export function compareSandboxItems(a: SandboxItem, b: SandboxItem, group: Sandb
     if (fallback !== 0) return fallback;
   }
 
-  return String(a.sandbox_uuid ?? '').localeCompare(String(b.sandbox_uuid ?? ''));
+  return String(a.scanner_uuid ?? '').localeCompare(String(b.scanner_uuid ?? ''));
 }
 
 export function cleanReportFileList(files?: string[] | null): string[] {

@@ -23,10 +23,8 @@ interface SidebarProps {
 export function Sidebar({ collapsed, onToggleCollapse }: SidebarProps) {
   const {
     counts,
-    aiVerifyingItems,
-    aiCompletedItems,
-    aiFailedItems,
-    sandboxLoaded,
+    agentCounts,
+    scannerLoaded,
     agentLoaded,
   } = useAppData();
   const { user } = useAuth();
@@ -81,7 +79,7 @@ export function Sidebar({ collapsed, onToggleCollapse }: SidebarProps) {
         </ul>
 
         <div className="cf-nav-separator" />
-        <div className="cf-nav-section-title">{t('nav.sectionSca')}</div>
+        {user && <div className="cf-nav-section-title">{t('nav.sectionSca')}</div>}
 
         <ul className="cf-nav-list">
           <li>
@@ -94,7 +92,7 @@ export function Sidebar({ collapsed, onToggleCollapse }: SidebarProps) {
             >
               <SpinnerIcon className="cf-nav-icon cf-spinner-icon" />
               <span className="cf-nav-text">{t('nav.running')}</span>
-              <CountBadge id="sideCountRunning" value={counts.running} ready={sandboxLoaded} delayMs={0} />
+              <CountBadge id="sideCountRunning" value={counts.running} ready={scannerLoaded} delayMs={0} />
             </NavLink>
           </li>
           <li>
@@ -105,7 +103,7 @@ export function Sidebar({ collapsed, onToggleCollapse }: SidebarProps) {
             >
               <ReportDocIcon className="cf-nav-icon" />
               <span className="cf-nav-text">{t('nav.reports')}</span>
-              <CountBadge id="sideCountCompleted" value={counts.completed} ready={sandboxLoaded} delayMs={55} />
+              <CountBadge id="sideCountCompleted" value={counts.completed} ready={scannerLoaded} delayMs={55} />
             </NavLink>
           </li>
           <li>
@@ -116,7 +114,7 @@ export function Sidebar({ collapsed, onToggleCollapse }: SidebarProps) {
             >
               <WarningIcon className="cf-nav-icon" />
               <span className="cf-nav-text">{t('nav.failed')}</span>
-              <CountBadge id="sideCountFailed" value={counts.failed} ready={sandboxLoaded} delayMs={110} />
+              <CountBadge id="sideCountFailed" value={counts.failed} ready={scannerLoaded} delayMs={110} />
             </NavLink>
           </li>
         </ul>
@@ -133,13 +131,13 @@ export function Sidebar({ collapsed, onToggleCollapse }: SidebarProps) {
                   title={collapsed ? t('nav.aiVerifyingTooltip') : undefined}
                   className={() =>
                     `cf-nav-item${isAiVerifyingActive ? ' active' : ''}${
-                      aiVerifyingItems.length > 0 ? ' is-running' : ''
+                      agentCounts.running > 0 ? ' is-running' : ''
                     }`
                   }
                 >
                   <SparkleIcon className="cf-nav-icon cf-ai-nav-icon" />
                   <span className="cf-nav-text">{t('nav.aiVerifying')}</span>
-                  <CountBadge id="sideCountAiVerifying" value={aiVerifyingItems.length} ready={agentLoaded} delayMs={0} />
+                  <CountBadge id="sideCountAiVerifying" value={agentCounts.running} ready={agentLoaded} delayMs={0} />
                 </NavLink>
               </li>
               <li>
@@ -150,7 +148,7 @@ export function Sidebar({ collapsed, onToggleCollapse }: SidebarProps) {
                 >
                   <ReportDocIcon className="cf-nav-icon" />
                   <span className="cf-nav-text">{t('nav.aiReports')}</span>
-                  <CountBadge id="sideCountAiReports" value={aiCompletedItems.length} ready={agentLoaded} delayMs={55} />
+                  <CountBadge id="sideCountAiReports" value={agentCounts.completed} ready={agentLoaded} delayMs={55} />
                 </NavLink>
               </li>
               <li>
@@ -161,7 +159,7 @@ export function Sidebar({ collapsed, onToggleCollapse }: SidebarProps) {
                 >
                   <WarningIcon className="cf-nav-icon" />
                   <span className="cf-nav-text">{t('nav.aiFailed')}</span>
-                  <CountBadge id="sideCountAiFailed" value={aiFailedItems.length} ready={agentLoaded} delayMs={110} />
+                  <CountBadge id="sideCountAiFailed" value={agentCounts.failed} ready={agentLoaded} delayMs={110} />
                 </NavLink>
               </li>
             </ul>

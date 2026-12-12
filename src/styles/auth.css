@@ -734,6 +734,51 @@
   font-size: 13.5px;
 }
 
+/* AI Agent Config (BYOK) Row & Modal */
+.cf-settings-ai-right {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 12px;
+  min-width: 0;
+}
+
+.cf-settings-ai-modal {
+  max-width: 440px;
+}
+
+.cf-settings-select-wrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.cf-settings-select {
+  appearance: none;
+  -webkit-appearance: none;
+  padding-right: 36px;
+  cursor: pointer;
+}
+
+.cf-settings-select:disabled {
+  cursor: not-allowed;
+}
+
+.cf-settings-select option {
+  background-color: var(--kumo-base);
+  color: var(--kumo-default);
+}
+
+.cf-settings-select-caret {
+  position: absolute;
+  right: 12px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--kumo-subtle);
+  pointer-events: none;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .cf-auth-step-panel {
     animation: none;

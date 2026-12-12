@@ -1,9 +1,11 @@
-import { useEffect, useLayoutEffect } from 'react';
+import { useEffect, useLayoutEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { CountBadge } from '../components/CountBadge';
 import { CaretRightIcon, RetryIcon, TrashIcon } from '../components/Icons';
+import { PaginationBar } from '../components/PaginationBar';
 import { RepoAvatar } from '../components/RepoAvatar';
 import { StatusTextSlot, StepTrack } from '../components/StepTrack';
+import { LIST_PAGE_SIZE } from '../constants/api';
 import { useAppData } from '../context/AppDataContext';
 import { useAuth } from '../context/AuthContext';
 import { useI18n } from '../context/I18nContext';
@@ -15,7 +17,7 @@ function AiFailedSkeletonList({ count }: { count: number }) {
   return (
     <>
       {Array.from({ length: n }).map((_, idx) => (
-        <div key={idx} className="cf-sandbox-row cf-skeleton-row" aria-hidden="true">
+        <div key={idx} className="cf-scanner-row cf-skeleton-row" aria-hidden="true">
           <div className="cf-row-main">
             <span className="cf-skel cf-skel-avatar" />
             <span className="cf-skel cf-skel-text" style={{ width: 180, height: 14 }} />
@@ -40,6 +42,8 @@ function AiFailedSkeletonList({ count }: { count: number }) {
 export function AiFailedPage() {
   const {
     aiFailedItems,
+    agentPagination,
+    agentCounts,
     agentLoading,
     agentLoaded,
     agentRevealing,
@@ -52,6 +56,7 @@ export function AiFailedPage() {
   const { user, loading: authLoading } = useAuth();
   const navigate = useNavigate();
   const { t } = useI18n();
+  const [page, setPage] = useState(1);
 
   useEffect(() => {
     if (!authLoading && !user) {
@@ -62,9 +67,9 @@ export function AiFailedPage() {
   useLayoutEffect(() => {
     window.scrollTo({ top: 0 });
     if (user) {
-      void loadAgentList(true);
+      void loadAgentList({ status: 'failed', page, limit: LIST_PAGE_SIZE, showLoading: true });
     }
-  }, [user, loadAgentList]);
+  }, [user, page, loadAgentList]);
 
   if (!user) return null;
 
@@ -81,31 +86,31 @@ export function AiFailedPage() {
 
   return (
     <div className="cf-list-stack cf-view" id="aiFailedView">
-      <section className="cf-sandbox-panel" id="ai-failed-section">
-        <div className="cf-sandbox-header">
-          <div className="cf-sandbox-title-wrap">
-            <span className="cf-sandbox-heading cf-section-crumb">{t('nav.sectionAi')}</span>
+      <section className="cf-scanner-panel" id="ai-failed-section">
+        <div className="cf-scanner-header">
+          <div className="cf-scanner-title-wrap">
+            <span className="cf-scanner-heading cf-section-crumb">{t('nav.sectionAi')}</span>
             <span className="cf-section-crumb-sep" aria-hidden="true">
               <CaretRightIcon />
             </span>
-            <h2 className="cf-sandbox-heading">{t('aiVerify.failedTitle')}</h2>
+            <h2 className="cf-scanner-heading">{t('aiVerify.failedTitle')}</h2>
             <CountBadge
               id="aiFailedCountBadge"
-              value={t('common.countWithItems', { count: aiFailedItems.length })}
+              value={t('common.countWithItems', { count: agentCounts.failed })}
               ready={agentLoaded}
             />
           </div>
         </div>
 
-        <div className="cf-sandbox-list" id="aiFailedListContainer">
+        <div className="cf-scanner-list" id="aiFailedListContainer">
           {agentLoading ? (
             <AiFailedSkeletonList count={aiFailedItems.length || 1} />
           ) : aiFailedItems.length === 0 ? (
             <div className={`cf-empty-box${revealCls}`}>{t('aiVerify.failedEmpty')}</div>
           ) : (
             aiFailedItems.map((item) => {
-              const retryLoading = pending.has(`ai-start:${item.sandbox_uuid}`);
-              const delLoading = pending.has(`ai-delete:${item.sandbox_uuid}`);
+              const retryLoading = pending.has(`ai-start:${item.scanner_uuid}`);
+              const delLoading = pending.has(`ai-delete:${item.scanner_uuid}`);
               const counter =
                 item.totalVulns > 0 ? `${item.processedVulns}/${item.totalVulns}` : `${item.percent}%`;
               const info: StatusInfo = {
@@ -121,9 +126,9 @@ export function AiFailedPage() {
 
               return (
                 <div
-                  key={item.sandbox_uuid}
-                  className={`cf-sandbox-row${revealCls}`}
-                  data-uuid={item.sandbox_uuid}
+                  key={item.scanner_uuid}
+                  className={`cf-scanner-row${revealCls}`}
+                  data-uuid={item.scanner_uuid}
                 >
                   <div className="cf-row-main">
                     <RepoAvatar url={item.github_url} />
@@ -151,9 +156,9 @@ export function AiFailedPage() {
                       className={`cf-kumo-btn cf-kumo-btn-sm cf-kumo-btn-icon${retryLoading ? ' is-loading' : ''}`}
                       disabled={retryLoading}
                       aria-busy={retryLoading || undefined}
-                      title={t('sandbox.actions.retry')}
-                      aria-label={t('sandbox.actions.retry')}
-                      onClick={() => void retryAiFailed(item.sandbox_uuid)}
+                      title={t('scanner.actions.retry')}
+                      aria-label={t('scanner.actions.retry')}
+                      onClick={() => void retryAiFailed(item.scanner_uuid)}
                     >
                       <RetryIcon />
                     </button>
@@ -162,9 +167,9 @@ export function AiFailedPage() {
                       className={`cf-kumo-btn cf-kumo-btn-sm cf-kumo-btn-icon cf-btn-delete${delLoading ? ' is-loading' : ''}`}
                       disabled={delLoading}
                       aria-busy={delLoading || undefined}
-                      title={t('sandbox.actions.delete')}
-                      aria-label={t('sandbox.actions.delete')}
-                      onClick={() => void removeAiFailed(item.sandbox_uuid)}
+                      title={t('scanner.actions.delete')}
+                      aria-label={t('scanner.actions.delete')}
+                      onClick={() => void removeAiFailed(item.scanner_uuid)}
                     >
                       <TrashIcon />
                     </button>
@@ -174,6 +179,12 @@ export function AiFailedPage() {
             })
           )}
         </div>
+
+        <PaginationBar
+          pagination={agentPagination}
+          disabled={agentLoading}
+          onPageChange={setPage}
+        />
       </section>
     </div>
   );
