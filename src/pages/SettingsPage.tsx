@@ -5,6 +5,7 @@ import { AuthApiError, apiChangePassword } from '../api/auth';
 import { ApiError, apiDeleteAgentConfig, apiGetAgentConfig, apiPutAgentConfig } from '../api/autosca';
 import { CaretDownIcon, EditIcon, EyeIcon, EyeSlashIcon, TrashIcon } from '../components/Icons';
 import { appConfig } from '../config';
+import { useAppData } from '../context/AppDataContext';
 import { useAuth } from '../context/AuthContext';
 import { useI18n } from '../context/I18nContext';
 import { useToast } from '../context/ToastContext';
@@ -41,6 +42,7 @@ function isValidPassword(pw: string): boolean {
 
 export function SettingsPage() {
   const { user, loading: authLoading, deleteAccount, clearAuthState } = useAuth();
+  const { counts: scannerCounts, agentCounts } = useAppData();
   const { showToast } = useToast();
   const { t } = useI18n();
   const navigate = useNavigate();
@@ -230,7 +232,27 @@ export function SettingsPage() {
     setActiveModal('password');
   };
 
+  const getActiveJobsBlockMessage = () => {
+    const hasScannerRunning = scannerCounts.running > 0;
+    const hasAgentRunning = agentCounts.running > 0;
+    if (hasScannerRunning && hasAgentRunning) {
+      return t('settings.deleteAccount.blockedByBoth');
+    }
+    if (hasScannerRunning) {
+      return t('settings.deleteAccount.blockedByScanner');
+    }
+    if (hasAgentRunning) {
+      return t('settings.deleteAccount.blockedByAgent');
+    }
+    return null;
+  };
+
   const openDeleteModal = () => {
+    const blockedMsg = getActiveJobsBlockMessage();
+    if (blockedMsg) {
+      showToast(blockedMsg);
+      return;
+    }
     setDeletePassword('');
     setShowDeletePw(false);
     setDeleteError(null);
@@ -437,6 +459,9 @@ export function SettingsPage() {
       if (err instanceof AuthApiError) {
         if (err.status === 401 || err.code === 'UNAUTHORIZED') {
           handleSessionExpired(err.message);
+        } else if (err.status === 409 || err.code === 'ACTIVE_JOBS_EXIST') {
+          setActiveModal(null);
+          showToast(err.message);
         } else if (
           err.status === 403 ||
           err.status === 400 ||

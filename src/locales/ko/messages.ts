@@ -32,6 +32,7 @@ export const koMessages = {
     aiFailed: '실패',
     aiFailedTooltip: 'AI 검증 실패',
     settings: '설정',
+    community: '커뮤니티',
     collapseMenu: '메뉴 접기',
     expandMenu: '메뉴 펼치기',
   },
@@ -71,6 +72,9 @@ export const koMessages = {
       resendCode: '인증번호 다시 받기',
       verifyCode: '인증 확인',
       completeSignup: '가입',
+      successModalTitle: '가입 완료',
+      successModalDesc: '{email} 회원가입이 완료되었습니다.\n로그인 후 서비스를 이용해 주세요.',
+      successModalConfirm: '확인',
     },
     resetPassword: {
       title: '비밀번호 찾기',
@@ -231,6 +235,9 @@ export const koMessages = {
       modalDesc: '정말 탈퇴하시겠습니까? 삭제된 데이터는 복구할 수 없습니다.',
       confirmAction: '탈퇴',
       success: '회원 탈퇴가 완료되었습니다.',
+      blockedByBoth: '진행 중인 SCA 진단과 AI 검증이 있어 탈퇴할 수 없습니다. 모든 작업이 완료된 후 다시 시도해주세요.',
+      blockedByScanner: '진행 중인 SCA 진단이 있어 탈퇴할 수 없습니다. 진단이 완료된 후 다시 시도해주세요.',
+      blockedByAgent: '진행 중인 AI 검증이 있어 탈퇴할 수 없습니다. 검증이 완료된 후 다시 시도해주세요.',
     },
   },
   privacy: {

@@ -4,6 +4,7 @@ import { ArrowLeftIcon, MoonIcon, SunIcon } from './Icons';
 import { SiteFooter } from './SiteFooter';
 import { useI18n } from '../context/I18nContext';
 import { useTheme } from '../context/ThemeContext';
+import { clearPostLoginRedirect } from '../utils/authRedirect';
 
 interface AuthShellProps {
   id: string;
@@ -26,7 +27,10 @@ export function AuthShell({ id, title, children, footer }: AuthShellProps) {
           className="cf-auth-back-btn"
           title={t('auth.backToHome')}
           aria-label={t('auth.backToHome')}
-          onClick={() => navigate('/')}
+          onClick={() => {
+            clearPostLoginRedirect();
+            navigate('/');
+          }}
         >
           <ArrowLeftIcon />
         </button>

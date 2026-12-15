@@ -15,6 +15,7 @@ import {
   apiDeleteScheduler,
   apiGetAgentList,
   apiGetAgentReport,
+  apiGetAgentReportPdf,
   apiGetAgentStatus,
   apiGetScannerList,
   apiGetScannerReport,
@@ -149,6 +150,7 @@ interface AppDataContextValue {
   loadSchedulerList: (options?: LoadSchedulerListOptions) => Promise<void>;
   createScannerFromUrl: (rawUrl: string) => Promise<boolean>;
   downloadPdf: (uuid: string) => Promise<void>;
+  downloadAiPdf: (uuid: string) => Promise<void>;
   retryScanner: (uuid: string) => Promise<void>;
   removeScanner: (uuid: string) => Promise<void>;
   enqueueAiVerification: (uuid: string, githubUrl: string) => Promise<boolean>;
@@ -944,6 +946,31 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
     [setPendingKey, showToast, t]
   );
 
+  const downloadAiPdf = useCallback(
+    async (uuid: string) => {
+      if (!userRef.current) return;
+      const key = `ai-pdf:${uuid}`;
+      if (pendingRef.current.has(key)) return;
+      setPendingKey(key, true);
+      try {
+        const res = await apiGetAgentReportPdf(uuid);
+        if (res.download_url) {
+          const a = document.createElement('a');
+          a.href = res.download_url;
+          a.rel = 'noopener';
+          document.body.appendChild(a);
+          a.click();
+          a.remove();
+        }
+      } catch (err) {
+        showToast(err instanceof ApiError ? err.message : t('toast.requestError'));
+      } finally {
+        setPendingKey(key, false);
+      }
+    },
+    [setPendingKey, showToast, t]
+  );
+
   const retryScanner = useCallback(
     async (uuid: string) => {
       const key = `retry:${uuid}`;
@@ -1325,6 +1352,7 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
       loadSchedulerList,
       createScannerFromUrl,
       downloadPdf,
+      downloadAiPdf,
       retryScanner,
       removeScanner,
       enqueueAiVerification,
@@ -1371,6 +1399,7 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
       loadSchedulerList,
       createScannerFromUrl,
       downloadPdf,
+      downloadAiPdf,
       retryScanner,
       removeScanner,
       enqueueAiVerification,

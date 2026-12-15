@@ -386,6 +386,20 @@ export async function apiGetAgentReport(
   return data;
 }
 
+export async function apiGetAgentReportPdf(scannerUuid: string): Promise<ApiEnvelope> {
+  const url = buildUrl(API_ENDPOINTS.GET_AGENT_REPORT_PDF, { scanner_uuid: scannerUuid });
+  const res = await fetch(url, {
+    method: 'GET',
+    credentials: 'include',
+    cache: 'no-store',
+  });
+  const data = await parseJsonSafe(res);
+  if (!res.ok || !data.result) {
+    throw createApiError(res.status, 'api.getPdfFailed', true, data);
+  }
+  return data;
+}
+
 export async function apiDeleteAgent(scannerUuid: string): Promise<ApiEnvelope> {
   const url = buildUrl(API_ENDPOINTS.DELETE_AGENT, { scanner_uuid: scannerUuid });
   const res = await fetch(url, {

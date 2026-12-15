@@ -45,6 +45,7 @@ export const API_ENDPOINTS = {
   GET_AGENT_LIST: `${SESSION_API_BASE}/autosca-get-agent-list`,
   GET_AGENT_STATUS: `${SESSION_API_BASE}/autosca-get-agent-status`,
   GET_AGENT_REPORT: `${SESSION_API_BASE}/autosca-get-agent-report`,
+  GET_AGENT_REPORT_PDF: `${SESSION_API_BASE}/autosca-get-agent-report-pdf`,
   DELETE_AGENT: `${SESSION_API_BASE}/autosca-delete-agent`,
   GET_AGENT_CONFIG: `${SESSION_API_BASE}/autosca-get-agent-config`,
   PUT_AGENT_CONFIG: `${SESSION_API_BASE}/autosca-put-agent-config`,

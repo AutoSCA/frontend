@@ -8,8 +8,9 @@ interface ConfirmDialogProps {
   title: string;
   description: string;
   confirmLabel: string;
-  cancelLabel: string;
+  cancelLabel?: string;
   destructive?: boolean;
+  confirmVariant?: 'primary' | 'soft' | 'danger';
   busy?: boolean;
   onConfirm: () => void;
   onCancel: () => void;
@@ -22,14 +23,22 @@ export function ConfirmDialog({
   confirmLabel,
   cancelLabel,
   destructive = false,
+  confirmVariant,
   busy = false,
   onConfirm,
   onCancel,
 }: ConfirmDialogProps) {
+  const resolvedConfirmClass =
+    confirmVariant === 'soft'
+      ? 'cf-kumo-btn-soft'
+      : confirmVariant === 'danger' || destructive
+        ? 'cf-kumo-btn-danger-ghost'
+        : 'cf-kumo-btn-primary';
   const [mounted, setMounted] = useState(open);
   const [visible, setVisible] = useState(false);
   const backdropRef = useRef<HTMLDivElement | null>(null);
   const cancelBtnRef = useRef<HTMLButtonElement | null>(null);
+  const confirmBtnRef = useRef<HTMLButtonElement | null>(null);
 
   useEffect(() => {
     if (open) {
@@ -52,14 +61,14 @@ export function ConfirmDialog({
     const raf1 = requestAnimationFrame(() => {
       raf2 = requestAnimationFrame(() => {
         setVisible(true);
-        cancelBtnRef.current?.focus({ preventScroll: true });
+        (cancelLabel ? cancelBtnRef.current : confirmBtnRef.current)?.focus({ preventScroll: true });
       });
     });
     return () => {
       cancelAnimationFrame(raf1);
       if (raf2) cancelAnimationFrame(raf2);
     };
-  }, [mounted, open]);
+  }, [mounted, open, cancelLabel]);
 
   useEffect(() => {
     if (!open) return;
@@ -102,20 +111,21 @@ export function ConfirmDialog({
         </div>
 
         <div className="cf-confirm-footer">
+          {cancelLabel && (
+            <button
+              ref={cancelBtnRef}
+              type="button"
+              className="cf-kumo-btn cf-kumo-btn-sm cf-modal-footer-btn cf-kumo-btn-soft"
+              disabled={busy}
+              onClick={onCancel}
+            >
+              <span>{cancelLabel}</span>
+            </button>
+          )}
           <button
-            ref={cancelBtnRef}
+            ref={confirmBtnRef}
             type="button"
-            className="cf-kumo-btn cf-kumo-btn-sm cf-modal-footer-btn cf-kumo-btn-soft"
-            disabled={busy}
-            onClick={onCancel}
-          >
-            <span>{cancelLabel}</span>
-          </button>
-          <button
-            type="button"
-            className={`cf-kumo-btn cf-kumo-btn-sm cf-modal-footer-btn${
-              destructive ? ' cf-kumo-btn-danger-ghost' : ' cf-kumo-btn-primary'
-            }${busy ? ' is-loading' : ''}`}
+            className={`cf-kumo-btn cf-kumo-btn-sm cf-modal-footer-btn ${resolvedConfirmClass}${busy ? ' is-loading' : ''}`}
             disabled={busy}
             aria-busy={busy || undefined}
             onClick={onConfirm}

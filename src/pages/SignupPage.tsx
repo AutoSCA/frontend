@@ -7,6 +7,7 @@ import {
   apiVerifyEmailCode,
 } from '../api/auth';
 import { AuthShell } from '../components/AuthShell';
+import { ConfirmDialog } from '../components/ConfirmDialog';
 import { EyeIcon, EyeSlashIcon } from '../components/Icons';
 import { useAuth } from '../context/AuthContext';
 import { useI18n } from '../context/I18nContext';
@@ -59,6 +60,7 @@ export function SignupPage() {
   const [errorField, setErrorField] = useState<SignupErrorField | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  const [completedEmail, setCompletedEmail] = useState<string | null>(null);
 
   const submittingRef = useRef(false);
   const signupEmailRef = useRef<HTMLInputElement | null>(null);
@@ -275,8 +277,7 @@ export function SignupPage() {
         password,
         verificationToken,
       });
-      showToast(t('auth.toast.signupSuccess', { email: createdUser.email }));
-      navigate('/login', { replace: true });
+      setCompletedEmail(createdUser.email || signupEmail);
     } catch (err) {
       if (err instanceof AuthApiError && err.status === 400) {
         setValidationError('password', err.message);
@@ -295,7 +296,13 @@ export function SignupPage() {
     }
   };
 
+  const handleSuccessModalConfirm = () => {
+    setCompletedEmail(null);
+    navigate('/login', { replace: true });
+  };
+
   return (
+    <>
     <AuthShell
       id="signupView"
       title={t('auth.signup.title')}
@@ -541,7 +548,7 @@ export function SignupPage() {
           <button
             type="submit"
             className={`cf-kumo-btn cf-kumo-btn-primary cf-auth-submit${submitting ? ' is-loading' : ''}`}
-            disabled={submitting}
+            disabled={submitting || Boolean(completedEmail)}
             aria-busy={submitting || undefined}
           >
             <span>{t('auth.signup.completeSignup')}</span>
@@ -549,5 +556,15 @@ export function SignupPage() {
         </form>
       )}
     </AuthShell>
+    <ConfirmDialog
+      open={Boolean(completedEmail)}
+      title={t('auth.signup.successModalTitle')}
+      description={t('auth.signup.successModalDesc', { email: completedEmail || signupEmail })}
+      confirmLabel={t('auth.signup.successModalConfirm')}
+      confirmVariant="soft"
+      onConfirm={handleSuccessModalConfirm}
+      onCancel={handleSuccessModalConfirm}
+    />
+    </>
   );
 }

@@ -374,16 +374,19 @@ export async function apiDeleteAccount(payload: DeleteAccountPayload): Promise<v
   const data = await parseAuthResponse(res);
   if (!res.ok || !data?.result) {
     const code = getResponseCode(data);
+    const serverMessage = typeof data?.data === 'string' && data.data.trim() ? data.data.trim() : '';
     const message =
       res.status === 401 || code === 'UNAUTHORIZED'
         ? t('auth.toast.sessionExpired')
-        : code === 'PASSWORD_REQUIRED'
-          ? t('auth.validation.passwordRequired')
-          : res.status === 403 || code === 'INVALID_PASSWORD'
-            ? t('auth.errors.invalidPassword')
-            : res.status === 400
-              ? t('auth.validation.passwordRequired')
-              : t('api.postAuthDeleteAccountFailed', { status: res.status });
+        : res.status === 409 || code === 'ACTIVE_JOBS_EXIST'
+          ? serverMessage || t('settings.deleteAccount.blockedByBoth')
+          : code === 'PASSWORD_REQUIRED'
+            ? t('auth.validation.passwordRequired')
+            : res.status === 403 || code === 'INVALID_PASSWORD'
+              ? t('auth.errors.invalidPassword')
+              : res.status === 400
+                ? t('auth.validation.passwordRequired')
+                : t('api.postAuthDeleteAccountFailed', { status: res.status });
     throw new AuthApiError(message, res.status, code);
   }
 }

@@ -39,10 +39,22 @@ function normalizeEvidence(
       rawEvStatus === 'affected' || rawEvStatus === 'needs_review'
         ? rawEvStatus
         : fallbackStatus;
+    const normalizedLine = Number.isFinite(line) && line > 0 ? Math.floor(line) : 1;
+    const rawStartLine = Number(rec.startLine);
+    const rawSnippet = Array.isArray(rec.snippet)
+      ? rec.snippet.map((entry) => String(entry ?? ''))
+      : undefined;
+    const hasSnippet = Boolean(rawSnippet && rawSnippet.length > 0);
+    const startLine =
+      hasSnippet && Number.isFinite(rawStartLine) && rawStartLine > 0
+        ? Math.floor(rawStartLine)
+        : undefined;
+
     out.push({
       file: file || '-',
-      line: Number.isFinite(line) && line > 0 ? Math.floor(line) : 1,
+      line: normalizedLine,
       code,
+      ...(hasSnippet ? { startLine: startLine ?? normalizedLine, snippet: rawSnippet } : {}),
       status: evStatus,
     });
   }

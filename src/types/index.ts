@@ -272,6 +272,8 @@ export interface AgentEvidenceItem {
   file: string;
   line: number;
   code: string;
+  startLine?: number;
+  snippet?: string[];
   status: 'affected' | 'needs_review';
 }
 

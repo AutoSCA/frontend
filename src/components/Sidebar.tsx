@@ -1,4 +1,5 @@
 import { NavLink, useLocation } from 'react-router-dom';
+import { appConfig } from '../config';
 import { useAppData } from '../context/AppDataContext';
 import { useAuth } from '../context/AuthContext';
 import { useI18n } from '../context/I18nContext';
@@ -7,6 +8,8 @@ import { CountBadge } from './CountBadge';
 import {
   ClockNavIcon,
   CollapseSidebarIcon,
+  CommunityIcon,
+  ExternalIcon,
   ReportDocIcon,
   SearchIcon,
   SettingsIcon,
@@ -184,6 +187,24 @@ export function Sidebar({ collapsed, onToggleCollapse }: SidebarProps) {
             </ul>
           </>
         )}
+
+        <div className="cf-nav-separator" />
+
+        <ul className="cf-nav-list">
+          <li>
+            <a
+              href={appConfig.site.communityUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              title={collapsed ? t('nav.community') : undefined}
+              className="cf-nav-item"
+            >
+              <CommunityIcon className="cf-nav-icon" />
+              <span className="cf-nav-text">{t('nav.community')}</span>
+              <ExternalIcon className="cf-nav-chevron" />
+            </a>
+          </li>
+        </ul>
       </div>
 
       <div className="cf-sidebar-footer">

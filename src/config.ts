@@ -20,6 +20,7 @@ export const appConfig = {
   },
   site: {
     url: readEnvString(import.meta.env.VITE_SITE_URL, 'https://autosca.cloud/'),
+    communityUrl: readEnvString(import.meta.env.VITE_COMMUNITY_URL, 'https://community.autosca.cloud'),
     privacyPolicyUrl: 'https://github.com/AutoSCA/privacy-policy/blob/main/README.md',
   },
   pagination: {

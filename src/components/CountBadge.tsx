@@ -12,7 +12,11 @@ export function CountBadge({ id, value, ready, delayMs = 0 }: CountBadgeProps) {
   const [applyDelay, setApplyDelay] = useState(false);
 
   useEffect(() => {
-    if (!ready) return;
+    if (!ready) {
+      setRevealed(false);
+      setApplyDelay(false);
+      return;
+    }
     if (revealed) return;
 
     if (delayMs > 0) setApplyDelay(true);
@@ -31,10 +35,12 @@ export function CountBadge({ id, value, ready, delayMs = 0 }: CountBadgeProps) {
     };
   }, [ready, revealed, delayMs]);
 
+  const isVisible = ready && revealed;
+
   return (
     <span
       id={id}
-      className={`cf-badge-dashed${!revealed ? ' is-count-pending' : ''}`}
+      className={`cf-badge-dashed${!isVisible ? ' is-count-pending' : ''}`}
       style={applyDelay && delayMs > 0 ? { transitionDelay: `${delayMs}ms` } : undefined}
     >
       {ready ? value : ''}

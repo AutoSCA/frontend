@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { CountBadge } from '../components/CountBadge';
-import { CaretRightIcon, ReportDocIcon, TrashIcon } from '../components/Icons';
+import { CaretRightIcon, DownloadIcon, ReportDocIcon, TrashIcon } from '../components/Icons';
 import { PaginationBar } from '../components/PaginationBar';
 import { RepoAvatar } from '../components/RepoAvatar';
 import { LIST_PAGE_SIZE } from '../constants/api';
@@ -25,6 +25,7 @@ function AiReportsSkeletonList({ count }: { count: number }) {
             <div className="cf-row-actions">
               <span className="cf-skel cf-skel-btn" />
               <span className="cf-skel cf-skel-btn" />
+              <span className="cf-skel cf-skel-btn" />
             </div>
           </div>
         </div>
@@ -44,6 +45,7 @@ export function AiReportsPage() {
     agentErrorStatus,
     pending,
     loadAgentList,
+    downloadAiPdf,
     removeAiReport,
   } = useAppData();
   const { user, loading: authLoading } = useAuth();
@@ -103,6 +105,7 @@ export function AiReportsPage() {
           ) : (
             aiCompletedItems.map((item) => {
               const completedAt = formatLocalDateTime(item.completed_at);
+              const pdfLoading = pending.has(`ai-pdf:${item.scanner_uuid}`);
               const delLoading = pending.has(`ai-delete:${item.scanner_uuid}`);
 
               return (
@@ -142,6 +145,17 @@ export function AiReportsPage() {
                         onClick={() => navigate(`/ai-reports/${encodeURIComponent(item.scanner_uuid)}`)}
                       >
                         <ReportDocIcon />
+                      </button>
+                      <button
+                        type="button"
+                        className={`cf-kumo-btn cf-kumo-btn-sm cf-kumo-btn-icon${pdfLoading ? ' is-loading' : ''}`}
+                        disabled={pdfLoading}
+                        aria-busy={pdfLoading || undefined}
+                        title={t('scanner.actions.downloadPdf')}
+                        aria-label={t('scanner.actions.downloadPdf')}
+                        onClick={() => void downloadAiPdf(item.scanner_uuid)}
+                      >
+                        <DownloadIcon />
                       </button>
                       <button
                         type="button"

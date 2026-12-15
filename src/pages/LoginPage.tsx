@@ -6,6 +6,7 @@ import { CheckboxCheckIcon, EyeIcon, EyeSlashIcon } from '../components/Icons';
 import { useAuth } from '../context/AuthContext';
 import { useI18n } from '../context/I18nContext';
 import { useToast } from '../context/ToastContext';
+import { capturePostLoginRedirect, consumePostLoginRedirect } from '../utils/authRedirect';
 
 const STORAGE_KEY_SAVED_EMAIL = 'saved_email';
 const LEGACY_STORAGE_KEY_REMEMBERED_EMAIL = 'autosca_remembered_email';
@@ -61,6 +62,7 @@ export function LoginPage() {
   const [submitting, setSubmitting] = useState(false);
 
   const submittingRef = useRef(false);
+  const redirectedRef = useRef(false);
   const emailRef = useRef<HTMLInputElement | null>(null);
   const passwordRef = useRef<HTMLInputElement | null>(null);
   const lastErrorsRef = useRef<Record<LoginErrorField, string>>({
@@ -75,6 +77,10 @@ export function LoginPage() {
   const showEmailError = errorField === 'email' && Boolean(errorMessage);
   const showPasswordError = errorField === 'password' && Boolean(errorMessage);
 
+  useEffect(() => {
+    capturePostLoginRedirect(searchParams);
+  }, [searchParams]);
+
   // Legacy /login?mode=signup link compatibility
   useEffect(() => {
     if (searchParams.get('mode') === 'signup') {
@@ -83,7 +89,13 @@ export function LoginPage() {
   }, [searchParams, navigate]);
 
   useEffect(() => {
-    if (!authLoading && user) {
+    if (!authLoading && user && !redirectedRef.current) {
+      redirectedRef.current = true;
+      const externalRedirect = consumePostLoginRedirect();
+      if (externalRedirect) {
+        window.location.replace(externalRedirect);
+        return;
+      }
       navigate('/', { replace: true });
     }
   }, [authLoading, user, navigate]);
@@ -129,6 +141,12 @@ export function LoginPage() {
     try {
       const signedInUser = await login({ email: trimmedEmail, password });
       writeRememberedEmail(rememberAccount ? signedInUser.email : null);
+      redirectedRef.current = true;
+      const externalRedirect = consumePostLoginRedirect();
+      if (externalRedirect) {
+        window.location.replace(externalRedirect);
+        return;
+      }
       showToast(t('auth.toast.loginSuccess', { email: signedInUser.email }));
       navigate('/', { replace: true });
     } catch (err) {

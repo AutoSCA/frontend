@@ -661,9 +661,20 @@ export function VulnDetailDrawer({ vuln, index, total, onClose, onStep }: VulnDe
                                 const ext = ev.file.includes('.')
                                   ? ev.file.slice(ev.file.lastIndexOf('.') + 1)
                                   : '';
-                                const codeHtml = ev.code
-                                  ? highlightCodeSyntax(ev.code, detectCodeLanguage(ev.code, ext))
-                                  : '';
+                                const hasSnippet = Boolean(ev.snippet && ev.snippet.length > 0);
+                                const snippetLines = hasSnippet
+                                  ? ev.snippet!
+                                  : ev.code
+                                    ? [ev.code]
+                                    : [];
+                                const startLine =
+                                  hasSnippet && ev.startLine && ev.startLine > 0
+                                    ? ev.startLine
+                                    : ev.line;
+                                const langInfo =
+                                  snippetLines.length > 0
+                                    ? detectCodeLanguage(snippetLines.join('\n'), ext)
+                                    : null;
                                 return (
                                   <div
                                     key={`${ev.file}:${ev.line}:${idx}`}
@@ -674,13 +685,39 @@ export function VulnDetailDrawer({ vuln, index, total, onClose, onStep }: VulnDe
                                       <span className="cf-ai-codefile" title={ev.file}>
                                         {ev.file}
                                       </span>
+                                      {langInfo && (
+                                        <span className="cf-ai-codelang">{langInfo.label}</span>
+                                      )}
                                     </div>
-                                    {codeHtml && (
+                                    {snippetLines.length > 0 && langInfo && (
                                       <div className="cf-ai-codebody">
-                                        <span className="cf-ai-codeline">{ev.line}</span>
-                                        <pre className="cf-md-pre cf-ai-codepre">
-                                          <code dangerouslySetInnerHTML={{ __html: codeHtml }} />
-                                        </pre>
+                                        <div className="cf-ai-code-lines">
+                                          {snippetLines.map((lineText, lineIdx) => {
+                                            const lineNum = startLine + lineIdx;
+                                            const isTarget =
+                                              snippetLines.length > 1 && lineNum === ev.line;
+                                            const rowHtml = lineText
+                                              ? highlightCodeSyntax(lineText, langInfo)
+                                              : '';
+                                            return (
+                                              <div
+                                                key={lineNum}
+                                                className={`cf-ai-code-row${isTarget ? ` is-target is-${ev.status}` : ''}`}
+                                              >
+                                                <span className="cf-ai-codeline">{lineNum}</span>
+                                                <pre className="cf-md-pre cf-ai-codepre">
+                                                  {rowHtml ? (
+                                                    <code
+                                                      dangerouslySetInnerHTML={{ __html: rowHtml }}
+                                                    />
+                                                  ) : (
+                                                    <code>{' '}</code>
+                                                  )}
+                                                </pre>
+                                              </div>
+                                            );
+                                          })}
+                                        </div>
                                       </div>
                                     )}
                                   </div>

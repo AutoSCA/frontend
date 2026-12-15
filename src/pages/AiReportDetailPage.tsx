@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { ApiError } from '../api/autosca';
-import { CaretRightIcon } from '../components/Icons';
+import { CaretRightIcon, DownloadIcon } from '../components/Icons';
 import { RepoAvatar } from '../components/RepoAvatar';
 import { ReportSummary } from '../components/report/ReportSummary';
 import { ReportTable, type ReportTableHandle } from '../components/report/ReportTable';
@@ -36,7 +36,7 @@ export function AiReportDetailPage() {
   const { uuid: rawUuid } = useParams<{ uuid: string }>();
   const uuid = (rawUuid || '').trim();
   const navigate = useNavigate();
-  const { items, aiCompletedItems, getCachedAiReport, fetchAiReport } = useAppData();
+  const { items, aiCompletedItems, pending, downloadAiPdf, getCachedAiReport, fetchAiReport } = useAppData();
   const { user, loading: authLoading } = useAuth();
   const authKey = user?.email ?? '__guest__';
   const { t } = useI18n();
@@ -362,6 +362,22 @@ export function AiReportDetailPage() {
               >
                 {completedAt.short}
               </time>
+            ) : null}
+
+            {loading && !sourceUrl ? (
+              <span className="cf-skel cf-skel-header-btn" aria-hidden="true" />
+            ) : uuid ? (
+              <button
+                type="button"
+                className={`cf-kumo-btn cf-kumo-btn-sm cf-kumo-btn-icon${pending.has(`ai-pdf:${uuid}`) ? ' is-loading' : ''}`}
+                disabled={pending.has(`ai-pdf:${uuid}`)}
+                aria-busy={pending.has(`ai-pdf:${uuid}`) || undefined}
+                title={t('scanner.actions.downloadPdf')}
+                aria-label={t('scanner.actions.downloadPdf')}
+                onClick={() => void downloadAiPdf(uuid)}
+              >
+                <DownloadIcon />
+              </button>
             ) : null}
           </div>
         </div>

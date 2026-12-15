@@ -28,13 +28,24 @@ export function HomeWaveCanvas({ active, hostRef }: HomeWaveCanvasProps) {
     const resize = () => {
       const w = host.clientWidth;
       const h = host.clientHeight;
-      if (w <= 0 || h <= 0) return;
+      if (w <= 0 || h <= 0) return false;
       const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const nextW = Math.round(w * dpr);
+      const nextH = Math.round(h * dpr);
+      if (
+        canvas.width === nextW &&
+        canvas.height === nextH &&
+        stateRef.current.width === w &&
+        stateRef.current.height === h
+      ) {
+        return false;
+      }
       stateRef.current.width = w;
       stateRef.current.height = h;
-      canvas.width = Math.round(w * dpr);
-      canvas.height = Math.round(h * dpr);
+      canvas.width = nextW;
+      canvas.height = nextH;
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      return true;
     };
 
     const draw = (t: number) => {
@@ -122,7 +133,9 @@ export function HomeWaveCanvas({ active, hostRef }: HomeWaveCanvasProps) {
         }
         return;
       }
-      resize();
+      if (resize()) {
+        draw(stateRef.current.lastT || 0);
+      }
       const reducedMotion = Boolean(
         window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches
       );
@@ -144,13 +157,17 @@ export function HomeWaveCanvas({ active, hostRef }: HomeWaveCanvasProps) {
 
     let observer: ResizeObserver | null = null;
     const onResizeFallback = () => {
-      if (active) resize();
+      if (!active) return;
+      if (resize()) {
+        draw(stateRef.current.lastT || 0);
+      }
     };
     if (typeof ResizeObserver === 'function') {
       observer = new ResizeObserver(() => {
         if (!active) return;
-        resize();
-        if (!stateRef.current.active) draw(0);
+        if (resize()) {
+          draw(stateRef.current.lastT || 0);
+        }
       });
       observer.observe(host);
     } else {
